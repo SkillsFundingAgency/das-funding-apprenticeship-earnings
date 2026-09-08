@@ -83,6 +83,7 @@
     <Build Include="Tables\EnglishAndMathsEarningsProfileHistory.sql" />
     <Build Include="Tables\ApprenticeshipLearning.sql" />
     <Build Include="Tables\ShortCourseLearning.sql" />
+    <Build Include="Tables\PaymentsReconciliation.sql" />
   </ItemGroup>
   <ItemGroup>
     <RefactorLog Include="SFA.DAS.Funding.ApprenticeshipEarnings.Database.refactorlog" />

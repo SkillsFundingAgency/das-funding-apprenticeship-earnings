@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
 
         serviceCollection.AddScoped<ILearningRepository, LearningRepository>();
         serviceCollection.AddScoped<IEarningsProfileHistoryRepository, EarningsProfileHistoryRepository>();
+        serviceCollection.AddScoped<IPaymentsReconciliationRepository, PaymentsReconciliationRepository>();
         return serviceCollection;
     }
 
