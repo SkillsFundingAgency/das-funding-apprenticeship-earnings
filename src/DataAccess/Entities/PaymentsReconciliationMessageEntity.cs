@@ -13,9 +13,11 @@ public class PaymentsReconciliationMessageEntity
     public long Ukprn { get; set; }
     public Guid LearningKey { get; set; }
     public Guid EarningsId { get; set; }
+    public string CourseType { get; set; } = null!;
     [Precision(15, 5)]
     public decimal TotalAmount { get; set; }
-    public DateTime SentToPaymentsDate { get; set; }
+    public DateTime EarningsGeneratedDate { get; set; }
+    public DateTime RecordedDate { get; set; }
 
     public List<PaymentsReconciliationPeriodEntity> Periods { get; set; } = null!;
 }
