@@ -40,3 +40,10 @@ Scenario: An on-programme update to a legacy apprenticeship is stored without ea
 	When an on-programme update changes the legacy apprenticeship's price to 9000
 	Then the legacy apprenticeship is stored as approved without earnings
 	And no payments event is sent for the legacy apprenticeship
+
+Scenario: An English and maths update to a legacy apprenticeship is stored without earnings
+	Given Learning has created an approved legacy apprenticeship
+	And the ApprovedLearningCreated event is received
+	When an English and maths update adds a course with learning support to the legacy apprenticeship
+	Then the legacy apprenticeship's English and maths course is stored without earnings
+	And no payments event is sent for the legacy apprenticeship

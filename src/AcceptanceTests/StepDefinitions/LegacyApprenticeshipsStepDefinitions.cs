@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateEnglishAndMathsCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateOnProgrammeCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
@@ -85,6 +86,44 @@ public class LegacyApprenticeshipsStepDefinitions
             ],
             Care = new Care()
         });
+    }
+
+    [When("an English and maths update adds a course with learning support to the legacy apprenticeship")]
+    public async Task WhenAnEnglishAndMathsUpdateAddsACourse()
+    {
+        var price = _event.Prices.Single();
+
+        await _testContext.TestInnerApi!.Put($"/learning/{_event.LearningKey}/english-and-maths", new UpdateEnglishAndMathsRequest
+        {
+            EnglishAndMaths =
+            [
+                new EnglishAndMathsItem
+                {
+                    StartDate = price.StartDate,
+                    EndDate = price.EndDate,
+                    Course = "Maths",
+                    LearnAimRef = "60269533",
+                    Amount = 724,
+                    PeriodsInLearning = [new PeriodInLearningItem { StartDate = price.StartDate, OriginalExpectedEndDate = price.EndDate }],
+                    LearningSupport = [new LearningSupportItem { StartDate = price.StartDate, EndDate = price.EndDate }]
+                }
+            ]
+        });
+    }
+
+    [Then("the legacy apprenticeship's English and maths course is stored without earnings")]
+    public async Task ThenTheEnglishAndMathsCourseIsStoredWithoutEarnings()
+    {
+        var learning = await _testContext.SqlDatabase!.GetApprenticeshipLearning(_event.LearningKey);
+
+        var episode = learning!.Episodes.Should().ContainSingle().Subject;
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
+
+        var course = episode.EarningsProfile.EnglishAndMathsCourses.Should().ContainSingle().Subject;
+        course.LearnAimRef.Trim().Should().Be("60269533");
+        course.Amount.Should().Be(724);
+        course.Instalments.Should().BeEmpty();
+        course.AdditionalPayments.Should().NotBeEmpty().And.OnlyContain(x => x.Amount == 0);
     }
 
     [Then("the legacy apprenticeship is stored as approved without earnings")]
