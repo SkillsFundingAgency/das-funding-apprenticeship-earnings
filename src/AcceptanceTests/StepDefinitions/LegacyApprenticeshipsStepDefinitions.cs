@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateOnProgrammeCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using SFA.DAS.Learning.Types;
@@ -8,12 +9,12 @@ using TechTalk.SpecFlow.Assist;
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.StepDefinitions;
 
 [Binding]
-public class LegacyApprenticeshipCreatedStepDefinitions
+public class LegacyApprenticeshipsStepDefinitions
 {
     private readonly TestContext _testContext;
     private ApprovedLearningCreatedEvent _event = null!;
 
-    public LegacyApprenticeshipCreatedStepDefinitions(TestContext testContext)
+    public LegacyApprenticeshipsStepDefinitions(TestContext testContext)
     {
         _testContext = testContext;
     }
@@ -64,6 +65,26 @@ public class LegacyApprenticeshipCreatedStepDefinitions
         repeated.WithdrawalDate = new DateTime(2027, 1, 1);
 
         await _testContext.TestFunction!.PublishEvent(repeated);
+    }
+
+    [When("an on-programme update changes the legacy apprenticeship's price to (.*)")]
+    public async Task WhenAnOnProgrammeUpdateChangesThePrice(decimal price)
+    {
+        _event.Prices.Single().TotalPrice = price;
+
+        await _testContext.TestInnerApi!.Put($"/learning/{_event.LearningKey}/on-programme", new UpdateOnProgrammeRequest
+        {
+            ApprenticeshipEpisodeKey = _event.EpisodeKey,
+            DateOfBirth = _event.DateOfBirth,
+            IncludesFundingBandMaximumUpdate = true,
+            FundingBandMaximum = 50000,
+            Prices = _event.Prices,
+            PeriodsInLearning =
+            [
+                new PeriodInLearningItem { StartDate = _event.Prices.Single().StartDate, OriginalExpectedEndDate = _event.Prices.Single().EndDate }
+            ],
+            Care = new Care()
+        });
     }
 
     [Then("the legacy apprenticeship is stored as approved without earnings")]

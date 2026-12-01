@@ -137,10 +137,15 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
         AddEvent(this.CreateApprenticeshipEarningsRecalculatedEvent(learning.LearningKey));
     }
 
-    public void CalculateOnProgramme(ApprenticeshipLearning learning, ISystemClockService systemClock, string calculationData, bool initialGenerationIsApproved = true)
+    public void Reinstate()
     {
         _entity.IsRemoved = false;
-        
+    }
+
+    public void CalculateOnProgramme(ApprenticeshipLearning learning, ISystemClockService systemClock, string calculationData, bool initialGenerationIsApproved = true)
+    {
+        Reinstate();
+
         var (instalments, additionalPayments, onProgramTotal, completionPayment) = GenerateBasicEarnings(learning);
    
         // Qualifying period logic must happen before completion and balancing
