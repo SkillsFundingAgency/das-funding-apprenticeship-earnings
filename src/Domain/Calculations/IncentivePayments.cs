@@ -23,18 +23,18 @@ public static class IncentivePayments
             return incentivePayments;
         }
 
-        if(IsEligibleForIncentive(apprenticeshipStartDate, apprenticeshipEndDate, 89, periodsInLearning))
+        var firstIncentiveDate = LearningMilestone.GetDateReached(apprenticeshipStartDate, 89, apprenticeshipEndDate, periodsInLearning);
+        if (firstIncentiveDate.HasValue)
         {
-            var incentiveDate = AdjustForBreaks(apprenticeshipStartDate, 89, periodsInLearning);
-            incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
-            incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
+            incentivePayments.AddIncentivePayment(firstIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
+            incentivePayments.AddIncentivePayment(firstIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
         }
 
-        if(IsEligibleForIncentive(apprenticeshipStartDate, apprenticeshipEndDate, 364, periodsInLearning))
+        var secondIncentiveDate = LearningMilestone.GetDateReached(apprenticeshipStartDate, 364, apprenticeshipEndDate, periodsInLearning);
+        if (secondIncentiveDate.HasValue)
         {
-            var incentiveDate = AdjustForBreaks(apprenticeshipStartDate, 364, periodsInLearning);
-            incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
-            incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
+            incentivePayments.AddIncentivePayment(secondIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
+            incentivePayments.AddIncentivePayment(secondIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
         }
 
         return incentivePayments;
@@ -58,35 +58,29 @@ public static class IncentivePayments
         if (!hasEHCP && !isCareLeaver)
             return incentivePayments;
 
-        if (IsEligibleForIncentive(apprenticeshipStartDate, apprenticeshipEndDate, 89, periodsInLearning))
+        var firstIncentiveDate = LearningMilestone.GetDateReached(apprenticeshipStartDate, 89, apprenticeshipEndDate, periodsInLearning);
+        if (firstIncentiveDate.HasValue)
         {
-            var incentiveDate = AdjustForBreaks(apprenticeshipStartDate, 89, periodsInLearning);
-            incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
+            incentivePayments.AddIncentivePayment(firstIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
 
             if ((careLeaverEmployerConsentGiven && isCareLeaver) || hasEHCP)
             {
-                incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
+                incentivePayments.AddIncentivePayment(firstIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
             }
         }
 
-        if (IsEligibleForIncentive(apprenticeshipStartDate, apprenticeshipEndDate, 364, periodsInLearning))
+        var secondIncentiveDate = LearningMilestone.GetDateReached(apprenticeshipStartDate, 364, apprenticeshipEndDate, periodsInLearning);
+        if (secondIncentiveDate.HasValue)
         {
-            var incentiveDate = AdjustForBreaks(apprenticeshipStartDate, 364, periodsInLearning);
-            incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
+            incentivePayments.AddIncentivePayment(secondIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.ProviderIncentive);
 
             if ((careLeaverEmployerConsentGiven && isCareLeaver) || hasEHCP)
             {
-                incentivePayments.AddIncentivePayment(incentiveDate, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
+                incentivePayments.AddIncentivePayment(secondIncentiveDate.Value, AdditionalPaymentAmounts.Incentive, InstalmentTypes.EmployerIncentive);
             }
         }
 
         return incentivePayments;
-    }
-
-    private static bool IsEligibleForIncentive(DateTime startDate, DateTime endDate, int milestoneDays, List<ApprenticeshipPeriodInLearning> periodsInLearning)
-    {
-        var adjustedDate = AdjustForBreaks(startDate, milestoneDays, periodsInLearning);
-        return adjustedDate <= endDate;
     }
 
     private static void AddIncentivePayment(this List<IncentivePayment> incentivePayments, DateTime dueDate, decimal amount, string incentiveType)
@@ -99,28 +93,5 @@ public static class IncentivePayments
             DeliveryPeriod = dueDate.ToDeliveryPeriod(),
             IncentiveType = incentiveType
         });
-    }
-
-    private static DateTime AdjustForBreaks(DateTime startDate, int milestoneDays, List<ApprenticeshipPeriodInLearning> periodsInLearning)
-    {
-        var incentiveDate = startDate.AddDays(milestoneDays);
-
-        var orderedPeriods = periodsInLearning
-            .OrderBy(x => x.StartDate)
-            .ToList();
-
-        for (var i = 0; i < orderedPeriods.Count; i++)
-        {
-            var periodInLearning = orderedPeriods[i];
-
-            // Case 1: break started before incentive date, with a return recorded
-            if (periodInLearning.EffectiveEndDate < incentiveDate && i + 1 < orderedPeriods.Count)
-                incentiveDate = incentiveDate.AddDays(periodInLearning.GetBreakDurationUntilNextPeriod(orderedPeriods[i + 1]));
-
-            // Case 2: break started before incentive date, with no return recorded, no need to do anything because the incentive will not be due regardless
-            // Case 3: break starts after the current incentive date - no effect
-        }
-
-        return incentiveDate;
     }
 }

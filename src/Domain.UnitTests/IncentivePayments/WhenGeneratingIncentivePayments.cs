@@ -6,6 +6,7 @@ using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using IncentivePaymentsCalculator = SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations.IncentivePayments;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.UnitTests.IncentivePayments
@@ -353,6 +354,59 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.UnitTests.IncentivePayme
 
             // Assert
             result.Should().BeEmpty("because the break pushes the 90-day incentive beyond the apprenticeship end date");
+        }
+
+        [TestCase(88, 0)]
+        [TestCase(89, 1)]
+        [TestCase(363, 1)]
+        [TestCase(364, 2)]
+        public void Should_Generate_An_Incentive_Only_When_The_Milestone_Is_On_Or_Before_The_End_Date(int daysFromStartToEnd, int expectedMilestones)
+        {
+            var startDate = new DateTime(2026, 10, 1);
+            var endDate = startDate.AddDays(daysFromStartToEnd);
+            var periodsInLearning = new List<ApprenticeshipPeriodInLearning> { new(Guid.Empty, startDate, endDate, endDate) };
+
+            IncentivePaymentsCalculator.GenerateUnder19sIncentivePayments(17, startDate, endDate, periodsInLearning)
+                .Select(x => x.DueDate).Distinct().Should().HaveCount(expectedMilestones);
+
+            IncentivePaymentsCalculator.Generate19To24IncentivePayments(20, startDate, endDate, true, false, false, periodsInLearning)
+                .Select(x => x.DueDate).Distinct().Should().HaveCount(expectedMilestones);
+        }
+
+        [TestCase(88, 99)]
+        [TestCase(89, 89)]
+        public void Should_Only_Move_The_Incentive_Date_When_The_Break_Starts_Before_It_Is_Reached(int daysFromStartToLastDayBeforeBreak, int expectedDaysFromStartToFirstIncentive)
+        {
+            var startDate = new DateTime(2026, 10, 1);
+            var endDate = startDate.AddYears(2);
+            var lastDayBeforeBreak = startDate.AddDays(daysFromStartToLastDayBeforeBreak);
+            var periodsInLearning = new List<ApprenticeshipPeriodInLearning>
+            {
+                new(Guid.Empty, startDate, lastDayBeforeBreak, endDate),
+                // 10 day break
+                new(Guid.Empty, lastDayBeforeBreak.AddDays(11), null, endDate)
+            };
+
+            var result = IncentivePaymentsCalculator.GenerateUnder19sIncentivePayments(17, startDate, endDate, periodsInLearning);
+
+            result.Min(x => x.DueDate).Should().Be(startDate.AddDays(expectedDaysFromStartToFirstIncentive));
+            result.Max(x => x.DueDate).Should().Be(startDate.AddDays(374));
+        }
+
+        [Test]
+        public void Should_Adjust_Incentive_Dates_For_Breaks_Whatever_Order_The_Periods_Are_In()
+        {
+            var startDate = new DateTime(2026, 10, 1);
+            var endDate = startDate.AddYears(2);
+            var periodsInLearning = new List<ApprenticeshipPeriodInLearning>
+            {
+                new(Guid.Empty, startDate.AddDays(40), null, endDate),
+                new(Guid.Empty, startDate, startDate.AddDays(29), endDate)
+            };
+
+            var result = IncentivePaymentsCalculator.GenerateUnder19sIncentivePayments(17, startDate, endDate, periodsInLearning);
+
+            result.Select(x => x.DueDate).Distinct().Should().BeEquivalentTo([startDate.AddDays(99), startDate.AddDays(374)]);
         }
 
         private static IncentivePayment ExpectedIncentivePayment(DateTime dueDate, string incentiveType)
