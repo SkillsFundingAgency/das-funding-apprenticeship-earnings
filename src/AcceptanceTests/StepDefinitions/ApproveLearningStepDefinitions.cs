@@ -44,6 +44,7 @@ public class ApproveLearningStepDefinitions
         _scenarioContext.Set(request);
     }
 
+    [Given("the apprenticeship creation request is submitted")]
     [When("the apprenticeship creation request is submitted")]
     public async Task WhenTheApprenticeshipCreationRequestIsSubmitted()
     {
@@ -57,14 +58,6 @@ public class ApproveLearningStepDefinitions
         var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
         var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
         entity!.Episodes.Single(x => x.Key == request.EpisodeKey).EarningsProfile.IsApproved.Should().BeFalse();
-    }
-
-    [Then("no apprenticeship earnings profile is created")]
-    public async Task ThenNoApprenticeshipEarningsProfileIsCreated()
-    {
-        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
-        var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
-        entity.Should().BeNull();
     }
 
     [Given("the opt in start date is (.*)")]
@@ -118,8 +111,26 @@ public class ApproveLearningStepDefinitions
         episode.FundingPlatform.Should().Be(FundingPlatform.SLD);
         episode.EarningsProfile.Should().NotBeNull();
         episode.EarningsProfile.IsApproved.Should().BeFalse();
+        episode.EarningsProfile.OnProgramTotal.Should().Be(0);
+        episode.EarningsProfile.CompletionPayment.Should().Be(0);
         episode.EarningsProfile.Instalments.Should().BeEmpty();
         episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().OnlyContain(x => x.Amount == 0);
+    }
+
+    [Then("the approved apprenticeship has no on-programme earnings and a latest price of (.*)")]
+    public async Task ThenTheApprovedApprenticeshipHasNoOnProgrammeEarnings(decimal latestPrice)
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+
+        var episode = entity!.Episodes.Single(x => x.Key == request.EpisodeKey);
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(FundingPlatform.SLD);
+        episode.Prices.MaxBy(x => x.StartDate)!.AgreedPrice.Should().Be(latestPrice);
+        episode.EarningsProfile.IsApproved.Should().BeTrue();
+        episode.EarningsProfile.OnProgramTotal.Should().Be(0);
+        episode.EarningsProfile.CompletionPayment.Should().Be(0);
+        episode.EarningsProfile.Instalments.Should().BeEmpty();
     }
 
     [Given("the employer is non-levy")]

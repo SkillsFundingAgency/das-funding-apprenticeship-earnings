@@ -158,3 +158,36 @@ Scenario: Hiring grant follows a change of start date when the provider has not 
 		| Type                | Amount | DueDate    |
 		| EmployerHiringGrant | 1000   | 2027-04-04 |
 		| EmployerHiringGrant | 1000   | 2028-01-04 |
+
+Scenario: Hiring grant is the only earning for a learner who is not a new apprenticeship learner
+	Given an apprenticeship learning request is prepared with the following information
+		| StartDate  | EndDate    | TotalPrice | Age |
+		| 2026-10-01 | 2028-09-30 | 12000      | 17  |
+	And the apprenticeship is marked as not a new apprenticeship learner
+	And the apprenticeship creation request is submitted
+	And the employer is non-levy
+	When a LearningApproved event is received for the apprenticeship
+	Then the approved apprenticeship has no on-programme earnings and a latest price of 12000
+	And Additional Payments are persisted as follows
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+		| EmployerHiringGrant | 1000   | 2027-09-30 |
+
+Scenario: Hiring grant stays the only earning after a price change for a learner who is not a new apprenticeship learner
+	Given an apprenticeship learning request is prepared with the following information
+		| StartDate  | EndDate    | TotalPrice | Age |
+		| 2026-10-01 | 2028-09-30 | 12000      | 17  |
+	And the apprenticeship is marked as not a new apprenticeship learner
+	And the apprenticeship creation request is submitted
+	And the employer is non-levy
+	And a LearningApproved event is received for the apprenticeship
+	When the following on-programme request is sent
+		| Key                | Value      |
+		| PriceStartDate     | 2027-02-01 |
+		| NewTrainingPrice   | 14000      |
+		| NewAssessmentPrice | 1000       |
+	Then the approved apprenticeship has no on-programme earnings and a latest price of 15000
+	And Additional Payments are persisted as follows
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+		| EmployerHiringGrant | 1000   | 2027-09-30 |

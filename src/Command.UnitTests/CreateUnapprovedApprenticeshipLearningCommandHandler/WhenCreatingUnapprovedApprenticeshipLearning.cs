@@ -62,28 +62,41 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Once);
     }
 
+    [TestCase(true, true, TestName = "Then_New_Draft_Learning_Is_Stored_Without_Earnings_When_Not_A_New_Apprenticeship_Learner(opted in)")]
+    [TestCase(false, true, TestName = "Then_New_Draft_Learning_Is_Stored_Without_Earnings_When_Not_A_New_Apprenticeship_Learner(StartDate not opted in)")]
+    [TestCase(true, false, TestName = "Then_New_Draft_Learning_Is_Stored_Without_Earnings_When_Not_A_New_Apprenticeship_Learner(Provider not opted in)")]
+    public async Task Then_New_Draft_Learning_Is_Stored_Without_Earnings_When_Not_A_New_Apprenticeship_Learner(bool startDateOptedIn, bool providerOptedIn)
+    {
+        _apprenticeshipOptInConfiguration.StartDate = startDateOptedIn ? new DateTime(2020, 1, 1) : new DateTime(2030, 1, 1);
+        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = providerOptedIn ? [12345678] : [];
+
+        var request = BuildRequest();
+        request.IsNewApprenticeshipLearner = false;
+
+        var learning = await HandleNewLearning(request);
+
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
+        episode.IsApproved.Should().BeFalse();
+        HasNoEarningsButStoredEnglishMathsAndLearningSupport(episode).Should().BeTrue();
+        _repository.Verify(x => x.Update(It.IsAny<ApprenticeshipLearning>()), Times.Never);
+    }
+
     [Test]
-    public async Task Then_Nothing_Happens_When_Learning_Does_Not_Exist_And_IsNotNewApprenticeshipLearner()
+    public async Task Then_Draft_Of_A_Learner_Who_Is_Not_New_Stays_Without_Earnings_When_Submitted_Again()
     {
         var request = BuildRequest();
-        var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request)
-        {
-            Request =
-            {
-                IsNewApprenticeshipLearner = false
-            }
-        };
+        request.IsNewApprenticeshipLearner = false;
 
-        _repository
-            .Setup(x => x.GetApprenticeshipLearning(request.LearningKey))
-            .ReturnsAsync((ApprenticeshipLearning?)null);
+        var learning = await HandleNewLearning(request);
+        await Handle(request, learning);
 
-        var sut = BuildHandler();
-
-        await sut.Handle(command, CancellationToken.None);
-
-        _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
-        _repository.Verify(x => x.Update(It.IsAny<ApprenticeshipLearning>()), Times.Never);
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
+        HasNoEarningsButStoredEnglishMathsAndLearningSupport(episode).Should().BeTrue();
+        _repository.Verify(x => x.Update(learning), Times.Once);
     }
 
     [Test]
@@ -237,25 +250,6 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
     }
 
     [Test]
-    public async Task Then_Nothing_Happens_When_Opted_Out_Learning_Does_Not_Exist_And_IsNotNewApprenticeshipLearner()
-    {
-        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [];
-
-        var request = BuildRequest();
-        request.IsNewApprenticeshipLearner = false;
-        var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request);
-
-        _repository
-            .Setup(x => x.GetApprenticeshipLearning(request.LearningKey))
-            .ReturnsAsync((ApprenticeshipLearning?)null);
-
-        await BuildHandler().Handle(command, CancellationToken.None);
-
-        _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
-        _repository.Verify(x => x.Update(It.IsAny<ApprenticeshipLearning>()), Times.Never);
-    }
-
-    [Test]
     public async Task Then_Opted_In_Draft_Learning_Is_Using_The_Earn_And_Pay_Calculation()
     {
         var request = BuildRequest();
@@ -384,6 +378,16 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         _repository.Setup(x => x.GetApprenticeshipLearning(request.LearningKey)).ReturnsAsync(existingLearning);
 
         await BuildHandler().Handle(new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request), CancellationToken.None);
+    }
+
+    private async Task<ApprenticeshipLearning> HandleNewLearning(CreateUnapprovedApprenticeshipLearningRequest request)
+    {
+        _repository.Setup(x => x.GetApprenticeshipLearning(request.LearningKey)).ReturnsAsync((ApprenticeshipLearning?)null);
+
+        await BuildHandler().Handle(new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request), CancellationToken.None);
+
+        _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Once);
+        return _repository.Invocations.Select(x => x.Arguments[0]).OfType<ApprenticeshipLearning>().Single();
     }
 
     private static bool HasEarnings(ApprenticeshipEpisode episode)

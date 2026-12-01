@@ -16,10 +16,10 @@ Scenario: Apprenticeship earnings are approved when LearningApproved event is re
 	When a LearningApproved event is received for the apprenticeship
 	Then the apprenticeship earnings profile is marked as approved
 
-Scenario: No apprenticeship earnings are created when learner is not a new apprenticeship learner
+Scenario: Only a draft without earnings is stored when learner is not a new apprenticeship learner
 	Given an apprenticeship learning request is prepared with the following information
 		| StartDate  | EndDate    | TotalPrice |
 		| 2025-08-01 | 2027-07-31 |      12000 |
 	And the apprenticeship is marked as not a new apprenticeship learner
 	When the apprenticeship creation request is submitted
-	Then no apprenticeship earnings profile is created
+	Then the apprenticeship is stored without earnings and flagged as not using earn and pay calc
