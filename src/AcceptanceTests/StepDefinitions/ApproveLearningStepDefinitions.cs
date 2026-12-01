@@ -67,6 +67,45 @@ public class ApproveLearningStepDefinitions
         entity.Should().BeNull();
     }
 
+    [Given("the opt in start date is (.*)")]
+    public void GivenTheOptInStartDateIs(DateTime startDate)
+    {
+        _testContext.TestInnerApi!.OptInConfiguration.StartDate = startDate;
+    }
+
+    [Given("provider (.*) is the only provider opted in to earnings and payments")]
+    public void GivenTheOnlyProviderOptedIn(long ukprn)
+    {
+        _testContext.TestInnerApi!.OptInConfiguration.EarningsOptedInProviders = [ukprn];
+        _testContext.TestInnerApi!.OptInConfiguration.PaymentsOptedInProviders = [ukprn];
+    }
+
+    [When("the draft apprenticeship is submitted again with its start date corrected from (.*) to (.*)")]
+    public async Task WhenTheDraftIsSubmittedAgainWithItsStartDateCorrected(DateTime originalStartDate, DateTime correctedStartDate)
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        request.Prices.Single().StartDate.Should().Be(originalStartDate);
+
+        request.Prices.Single().StartDate = correctedStartDate;
+        request.PeriodsInLearning.Single().StartDate = correctedStartDate;
+
+        await _testContext.TestInnerApi.Post("/learning", request);
+    }
+
+    [Then("the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS")]
+    public async Task ThenTheApprenticeshipHasEarningsAndIsPaidByDas()
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+
+        var episode = entity!.Episodes.Single(x => x.Key == request.EpisodeKey);
+        episode.Prices.Single().StartDate.Should().Be(request.Prices.Single().StartDate);
+        episode.UsingEarnAndPayCalc.Should().BeTrue();
+        episode.FundingPlatform.Should().Be(FundingPlatform.DAS);
+        episode.EarningsProfile.Instalments.Should().NotBeEmpty();
+    }
+
+    [Given("the apprenticeship is stored without earnings and flagged as not using earn and pay calc")]
     [Then("the apprenticeship is stored without earnings and flagged as not using earn and pay calc")]
     public async Task ThenTheApprenticeshipIsStoredWithoutEarnings()
     {

@@ -137,6 +137,16 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
         AddEvent(this.CreateApprenticeshipEarningsRecalculatedEvent(learning.LearningKey));
     }
 
+    public void UseEarnAndPayCalc()
+    {
+        _entity.UsingEarnAndPayCalc = true;
+    }
+
+    public void SetFundingPlatform(FundingPlatform fundingPlatform)
+    {
+        _entity.FundingPlatform = fundingPlatform;
+    }
+
     public void Reinstate()
     {
         _entity.IsRemoved = false;

@@ -32,6 +32,13 @@ public class TestInnerApi : IDisposable
     private readonly IEnumerable<MessageHandler> _queueTriggeredFunctions;
     private bool _isDisposed;
 
+    public ApprenticeshipOptInConfiguration OptInConfiguration { get; } = new()
+    {
+        StartDate = new DateTime(2018, 1, 1),
+        EarningsOptedInProviders = [12345678, 116],
+        PaymentsOptedInProviders = [12345678, 116]
+    };
+
 
     public TestInnerApi(TestContext testContext)
     {
@@ -48,12 +55,7 @@ public class TestInnerApi : IDisposable
                 services.AddSingleton<IMessageSession>(_testContext.MessageSession);
                 services.AddSingleton<IFundingBandMaximumService>(_testContext.FundingBandMaximumService);
                 services.AddSingleton(new PaymentsConfiguration { PaymentsEndpoint = "payments-queue-name" });
-                services.AddSingleton(new ApprenticeshipOptInConfiguration
-                {
-                    StartDate = new DateTime(2018, 1, 1),
-                    EarningsOptedInProviders = [12345678, 116],
-                    PaymentsOptedInProviders = [12345678, 116]
-                });
+                services.AddSingleton(OptInConfiguration);
 
                 AddEntityFrameworkForApprenticeships(services, testContext.SqlDatabase?.DatabaseInfo.ConnectionString!);
             })
