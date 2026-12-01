@@ -60,12 +60,21 @@ public class UpdateOnProgrammeCommandHandler : ICommandHandler<UpdateOnProgramme
 
         ExecuteAndLog(() => learningDomainModel.UpdateCareDetails(request.Care.HasEHCP, request.Care.IsCareLeaver, request.Care.CareLeaverEmployerConsentGiven, _systemClock), "update Care Details");
 
-        ExecuteAndLog(() => learningDomainModel.Calculate(_systemClock, JsonSerializer.Serialize(command.Request)), "calculation onprogramme earnings");
+        if (episode.UsingEarnAndPayCalc)
+        {
+            ExecuteAndLog(() => learningDomainModel.Calculate(_systemClock, JsonSerializer.Serialize(command.Request)), "calculate on-programme earnings");
+        }
+        else
+        {
+            ExecuteAndLog(episode.Reinstate, "reinstate without calculating on-programme earnings - not UsingEarnAndPayCalc");
+        }
 
         ExecuteAndLog(() =>
         {
             var learningSupportPayments = request.LearningSupport
-                .SelectMany(x => LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate))
+                .SelectMany(x => episode.UsingEarnAndPayCalc
+                    ? LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate)
+                    : LearningSupportPayments.GenerateLearningSupportPaymentsWithoutEarnings(x.StartDate, x.EndDate))
                 .DistinctBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.DueDate })
                 .ToList();
 
