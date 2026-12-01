@@ -6,13 +6,13 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
 internal static class LearningMilestone
 {
     /// <summary>
-    /// The date a learner reaches a number of days after starting, not counting breaks in learning. Null if that is after the end date.
+    /// The date a learner reaches a number of days after starting, not counting breaks in learning. Null if that is after the end date, when there is one.
     /// </summary>
-    internal static DateTime? GetDateReached(DateTime startDate, int daysAfterStart, DateTime endDate, IReadOnlyCollection<ApprenticeshipPeriodInLearning> periodsInLearning)
+    internal static DateTime? GetDateReached(DateTime startDate, int daysAfterStart, DateTime? endDate, IReadOnlyCollection<ApprenticeshipPeriodInLearning> periodsInLearning)
     {
         var milestoneDate = AdjustForBreaks(startDate, daysAfterStart, periodsInLearning);
 
-        return milestoneDate <= endDate ? milestoneDate : null;
+        return endDate == null || milestoneDate <= endDate ? milestoneDate : null;
     }
 
     private static DateTime AdjustForBreaks(DateTime startDate, int daysAfterStart, IReadOnlyCollection<ApprenticeshipPeriodInLearning> periodsInLearning)

@@ -256,8 +256,11 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
     {
         if (_earningsProfile == null) return;
 
-        var hiringGrants = HiringGrantPayments
-            .GenerateHiringGrantPayments(EmployerType, AgeAtStartOfApprenticeship, _prices.Min(p => p.StartDate), eligibleFromDate)
+        var hiringGrantPayments = IsRemoved
+            ? []
+            : HiringGrantPayments.GenerateHiringGrantPayments(EmployerType, AgeAtStartOfApprenticeship, _prices.Min(p => p.StartDate), eligibleFromDate, LastDayOfLearning, _periodsInLearning);
+
+        var hiringGrants = hiringGrantPayments
             .Select(x => new AdditionalPayment(x.AcademicYear, x.DeliveryPeriod, x.Amount, x.DueDate, x.IncentiveType))
             .ToList();
 
