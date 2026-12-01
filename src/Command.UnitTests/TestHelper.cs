@@ -33,6 +33,7 @@ internal static class TestHelper
             })
             .With(x=> x.FundingBandMaximum, int.MaxValue)
             .With(x => x.UsingEarnAndPayCalc, true)
+            .With(x => x.EmployerType, Types.EmployerType.Levy)
             .With(x => x.Prices, new List<ApprenticeshipEpisodePriceEntity>{ fixture.Build<ApprenticeshipEpisodePriceEntity>()
                 .With(x => x.StartDate, priceStartDate)
                 .With(x => x.EndDate, priceEndDate)
