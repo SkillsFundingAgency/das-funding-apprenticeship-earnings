@@ -5,6 +5,8 @@ using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Factories;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Infrastructure.Configuration;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using SFA.DAS.Learning.Types;
 using LegacyCommand = SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateApprovedLegacyLearningCommand.CreateApprovedLegacyLearningCommand;
@@ -124,6 +126,75 @@ public class WhenCreatingApprovedLegacyLearning
     }
 
     [Test]
+    public async Task Then_An_Eligible_Learner_Earns_Only_The_Hiring_Grant()
+    {
+        await Handle(BuildCommand(employerType: EmployerType.NonLevy));
+
+        var profile = StoredEpisode.EarningsProfile;
+        profile.IsApproved.Should().BeTrue();
+        profile.OnProgramTotal.Should().Be(0);
+        profile.CompletionPayment.Should().Be(0);
+        profile.Instalments.Should().BeEmpty();
+        profile.EnglishAndMathsCourses.Should().BeEmpty();
+        profile.ApprenticeshipAdditionalPayments
+            .Select(x => (x.AdditionalPaymentType, x.Amount, x.DueDate, x.AcademicYear, x.DeliveryPeriod))
+            .Should().BeEquivalentTo([
+                ("EmployerHiringGrant", 1000m, new DateTime(2026, 12, 29), (short)2627, (byte)5),
+                ("EmployerHiringGrant", 1000m, new DateTime(2027, 9, 30), (short)2728, (byte)2)]);
+    }
+
+    [TestCase("2001-10-01", 0)]
+    [TestCase("2001-10-02", 2)]
+    [TestCase("2010-10-01", 2)]
+    [TestCase("2010-10-02", 0)]
+    public async Task Then_The_Hiring_Grant_Is_Only_Earned_By_Learners_Aged_16_To_24(DateTime dateOfBirth, int expectedGrants)
+    {
+        await Handle(BuildCommand(employerType: EmployerType.NonLevy, dateOfBirth: dateOfBirth));
+
+        StoredEpisode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().HaveCount(expectedGrants);
+    }
+
+    [TestCase("2026-09-30", 0)]
+    [TestCase("2026-10-01", 2)]
+    public async Task Then_The_Hiring_Grant_Is_Only_Earned_From_The_Configured_Start_Date(DateTime startDate, int expectedGrants)
+    {
+        var price = new LearningEpisodePrice { Key = Guid.NewGuid(), StartDate = startDate, EndDate = PlannedEnd, TotalPrice = 10000 };
+
+        await Handle(BuildCommand(employerType: EmployerType.NonLevy, prices: [price]));
+
+        StoredEpisode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().HaveCount(expectedGrants);
+    }
+
+    [TestCase("2026-12-28", null, null, 0)]
+    [TestCase("2026-12-29", null, null, 1)]
+    [TestCase(null, "2026-12-28", null, 0)]
+    [TestCase(null, "2026-12-29", null, 1)]
+    [TestCase(null, null, "2026-12-28", 0)]
+    [TestCase(null, null, "2026-12-29", 1)]
+    public async Task Then_The_Hiring_Grant_Is_Limited_By_A_Pause_A_Withdrawal_Or_Completion(
+        DateTime? pauseDate, DateTime? withdrawalDate, DateTime? completionDate, int expectedGrants)
+    {
+        await Handle(BuildCommand(employerType: EmployerType.NonLevy, pauseDate: pauseDate, withdrawalDate: withdrawalDate, completionDate: completionDate));
+
+        StoredEpisode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().HaveCount(expectedGrants);
+    }
+
+    [Test]
+    public async Task Then_The_Hiring_Grant_Due_Dates_Are_Moved_By_A_Break()
+    {
+        // 28 day break
+        var breakInLearning = new LearningEpisodeBreakInLearning
+        {
+            StartDate = new DateTime(2027, 2, 1), EndDate = new DateTime(2027, 2, 28), PriorPeriodExpectedEndDate = PlannedEnd
+        };
+
+        await Handle(BuildCommand(employerType: EmployerType.NonLevy, breaks: [breakInLearning]));
+
+        StoredEpisode.EarningsProfile.ApprenticeshipAdditionalPayments.Select(x => x.DueDate)
+            .Should().BeEquivalentTo([new DateTime(2026, 12, 29), new DateTime(2027, 10, 28)]);
+    }
+
+    [Test]
     public async Task Then_No_Release_To_Payments_Is_Requested_When_There_Is_No_Learner_Ref()
     {
         await Handle(BuildCommand(learnerRef: string.Empty));
@@ -198,7 +269,7 @@ public class WhenCreatingApprovedLegacyLearning
     }
 
     private Task Handle(LegacyCommand command) =>
-        new LegacyHandler(new LearningFactory(), _repository.Object, Mock.Of<ILogger<LegacyHandler>>()).Handle(command);
+        new LegacyHandler(new LearningFactory(), _repository.Object, Mock.Of<ISystemClockService>(), new EmployerHiringGrantConfiguration { StartDate = Start }, Mock.Of<ILogger<LegacyHandler>>()).Handle(command);
 
     private IEnumerable<(DateTime, DateTime?, DateTime)> StoredPeriods()
     {
@@ -226,6 +297,7 @@ public class WhenCreatingApprovedLegacyLearning
         bool hasEhcp = false,
         bool isCareLeaver = false,
         bool consentGiven = false,
+        DateTime? dateOfBirth = null,
         List<LearningEpisodeBreakInLearning>? breaks = null) => new()
     {
         LearnerKey = Guid.NewGuid(),
@@ -233,7 +305,7 @@ public class WhenCreatingApprovedLegacyLearning
         EpisodeKey = Guid.NewGuid(),
         ApprovalsApprenticeshipId = 123456,
         Uln = "1000000001",
-        DateOfBirth = new DateTime(2008, 5, 6),
+        DateOfBirth = dateOfBirth ?? new DateTime(2008, 5, 6),
         LearnerRef = learnerRef,
         Ukprn = 10005080,
         TrainingCode = "91",
