@@ -195,7 +195,7 @@ public class WhenReleasingEarnings
     }
 
     [Test]
-    public async Task WhenFundingPlatformIsNotDas_ThenNoPaymentEventIsSentOrPublished()
+    public async Task WhenFundingPlatformIsNotDasAndThereIsNoHiringGrant_ThenTheEmptyHiringGrantOnlyEventIsStillSentAndPublished()
     {
         var learningKey = _fixture.Create<Guid>();
         var episodeEntity = BuildEpisodeEntity(_fixture.Create<Guid>(), learningKey, fundingPlatform: FundingPlatform.SLD);
@@ -207,11 +207,15 @@ public class WhenReleasingEarnings
 
         _mockRepository.Setup(x => x.GetApprenticeshipLearning(learningKey)).ReturnsAsync(learning);
 
+        var emptyHiringGrantEvent = new CalculateGrowthAndSkillsPayments { Earnings = new List<SFA.DAS.Payments.EarningEvents.Messages.External.Earnings>() };
+        _mockBuilder.Setup(x => x.BuildHiringGrantOnly(It.IsAny<ApprenticeshipEpisode>(), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()))
+            .Returns(emptyHiringGrantEvent);
+
         await _sut.Handle(command, CancellationToken.None);
 
         _mockBuilder.Verify(x => x.Build(It.IsAny<ApprenticeshipEpisode>(), It.IsAny<ApprenticeshipLearning>(), It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
-        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Never);
-        _mockMessageSession.Verify(x => x.Publish(It.IsAny<GrowthAndSkillsPaymentsRecalculatedEvent>(), It.IsAny<PublishOptions>()), Times.Never);
+        _mockMessageSession.Verify(x => x.Send(emptyHiringGrantEvent, It.IsAny<SendOptions>()), Times.Once);
+        _mockMessageSession.Verify(x => x.Publish(It.Is<GrowthAndSkillsPaymentsRecalculatedEvent>(e => e.Command == emptyHiringGrantEvent), It.IsAny<PublishOptions>()), Times.Once);
     }
 
     [Test]
@@ -333,7 +337,7 @@ public class WhenReleasingEarnings
     }
 
     [Test]
-    public async Task WhenTheRemovedEpisodeIsNotOnTheDasFundingPlatform_ThenNoPaymentEventIsSent()
+    public async Task WhenTheRemovedEpisodeIsNotOnTheDasFundingPlatform_ThenTheHiringGrantOnlyEventIsSent()
     {
         var learningKey = _fixture.Create<Guid>();
         var episodeEntity = BuildEpisodeEntity(_fixture.Create<Guid>(), learningKey, isRemoved: true, fundingPlatform: FundingPlatform.SLD);
@@ -345,9 +349,13 @@ public class WhenReleasingEarnings
 
         _mockRepository.Setup(x => x.GetApprenticeshipLearning(learningKey)).ReturnsAsync(learning);
 
+        var emptyHiringGrantEvent = new CalculateGrowthAndSkillsPayments { Earnings = new List<SFA.DAS.Payments.EarningEvents.Messages.External.Earnings>() };
+        _mockBuilder.Setup(x => x.BuildHiringGrantOnly(It.IsAny<ApprenticeshipEpisode>(), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()))
+            .Returns(emptyHiringGrantEvent);
+
         await _sut.Handle(command, CancellationToken.None);
 
-        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Never);
+        _mockMessageSession.Verify(x => x.Send(emptyHiringGrantEvent, It.IsAny<SendOptions>()), Times.Once);
     }
 
     [Test]
@@ -456,14 +464,19 @@ public class WhenReleasingEarnings
 
         _mockRepository.Setup(x => x.GetApprenticeshipLearning(learningKey)).ReturnsAsync(learning);
 
+        var hiringGrantEvent = new CalculateGrowthAndSkillsPayments();
+        _mockBuilder.Setup(x => x.BuildHiringGrantOnly(It.IsAny<ApprenticeshipEpisode>(), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()))
+            .Returns(hiringGrantEvent);
+
         await _sut.Handle(command, CancellationToken.None);
 
         _mockBuilder.Verify(x => x.BuildForEnglishAndMaths(It.IsAny<ApprenticeshipEpisode>(), It.IsAny<ApprenticeshipLearning>(), It.IsAny<SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.EnglishAndMaths.EnglishAndMaths>(), It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
-        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Never);
+        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Once);
+        _mockMessageSession.Verify(x => x.Send(hiringGrantEvent, It.IsAny<SendOptions>()), Times.Once);
     }
 
     [Test]
-    public async Task WhenLearningHasMultipleEpisodes_ThenOnlyApprovedNonRemovedDasEpisodesArePaid()
+    public async Task WhenLearningHasMultipleEpisodes_ThenOnlyApprovedNonRemovedDasEpisodesArePaidAndTheNonDasEpisodeGetsOnlyItsHiringGrant()
     {
         var learningKey = _fixture.Create<Guid>();
 
@@ -480,14 +493,23 @@ public class WhenReleasingEarnings
 
         _mockRepository.Setup(x => x.GetApprenticeshipLearning(learningKey)).ReturnsAsync(learning);
 
+        var onProgrammeEvent = new CalculateGrowthAndSkillsPayments();
         _mockBuilder.Setup(x => x.Build(It.IsAny<ApprenticeshipEpisode>(), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()))
-            .Returns(new CalculateGrowthAndSkillsPayments());
+            .Returns(onProgrammeEvent);
+
+        var hiringGrantEvent = new CalculateGrowthAndSkillsPayments();
+        _mockBuilder.Setup(x => x.BuildHiringGrantOnly(It.Is<ApprenticeshipEpisode>(e => e.EpisodeKey == nonDasEpisode.Key), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()))
+            .Returns(hiringGrantEvent);
 
         await _sut.Handle(command, CancellationToken.None);
 
+        _mockBuilder.Verify(x => x.Build(It.Is<ApprenticeshipEpisode>(e => e.EpisodeKey == payableEpisode.Key), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Once);
         _mockBuilder.Verify(x => x.Build(It.IsAny<ApprenticeshipEpisode>(), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Once);
-        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Once);
-        _mockMessageSession.Verify(x => x.Publish(It.IsAny<GrowthAndSkillsPaymentsRecalculatedEvent>(), It.IsAny<PublishOptions>()), Times.Once);
+        _mockBuilder.Verify(x => x.BuildHiringGrantOnly(It.IsAny<ApprenticeshipEpisode>(), learning, It.IsAny<long>(), It.IsAny<long>(), It.IsAny<Guid>(), It.IsAny<string>()), Times.Once);
+        _mockMessageSession.Verify(x => x.Send(onProgrammeEvent, It.IsAny<SendOptions>()), Times.Once);
+        _mockMessageSession.Verify(x => x.Send(hiringGrantEvent, It.IsAny<SendOptions>()), Times.Once);
+        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Exactly(2));
+        _mockMessageSession.Verify(x => x.Publish(It.IsAny<GrowthAndSkillsPaymentsRecalculatedEvent>(), It.IsAny<PublishOptions>()), Times.Exactly(2));
     }
 
     [Test]

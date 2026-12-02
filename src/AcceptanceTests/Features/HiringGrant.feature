@@ -1,7 +1,7 @@
 Feature: Hiring grant
 
 Employer hiring grant earnings are generated on approval for 16-24 year old learners of non-levy employers
-starting on or after 1 October 2026, whether or not the provider is opted in. They are earnings only.
+starting on or after 1 October 2026, whether or not the provider is opted in. They are sent to payments for every approved learner.
 
 Scenario: Hiring grant is generated for an approved 16-24 learner of a non-levy employer
 	Given an apprenticeship has been created as a draft with the following information

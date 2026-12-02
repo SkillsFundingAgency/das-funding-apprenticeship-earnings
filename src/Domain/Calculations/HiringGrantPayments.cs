@@ -7,7 +7,7 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
 
 /// <summary>
 /// Employer hiring grant for 16-24 year old apprentices of non-levy employers starting on or after the configured start date (1 October 2026 at launch).
-/// Earnings only, these are not sent to payments.
+/// Sent to payments for every approved learner, including those not opted in, where they are the only earnings sent.
 /// </summary>
 public static class HiringGrantPayments
 {

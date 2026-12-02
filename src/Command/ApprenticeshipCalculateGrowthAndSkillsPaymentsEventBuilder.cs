@@ -11,9 +11,9 @@ public interface IApprenticeshipCalculateGrowthAndSkillsPaymentsEventBuilder
 
     /// <summary>
     /// Builds a message containing only the employer hiring grant earnings, for episodes which are not opted in to payments
-    /// but still have the hiring grant paid through payments. Returns null when there are no hiring grant earnings to send.
+    /// but still have the hiring grant paid through payments. With no hiring grant the earnings are empty, which tells payments it has gone.
     /// </summary>
-    CalculateGrowthAndSkillsPayments? BuildHiringGrantOnly(ApprenticeshipEpisode episode, ApprenticeshipLearning learning, long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerReference);
+    CalculateGrowthAndSkillsPayments BuildHiringGrantOnly(ApprenticeshipEpisode episode, ApprenticeshipLearning learning, long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerReference);
 
     CalculateGrowthAndSkillsPayments BuildForEnglishAndMaths(ApprenticeshipEpisode episode, ApprenticeshipLearning learning, EnglishAndMathsDomainModel course, long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerReference);
 }
@@ -28,11 +28,10 @@ public class ApprenticeshipCalculateGrowthAndSkillsPaymentsEventBuilder : IAppre
         return BuildMessage(episode, learning, employerAccountId, fundingAccountId, learnerKey, learnerReference, hiringGrantOnly: false);
     }
 
-    public CalculateGrowthAndSkillsPayments? BuildHiringGrantOnly(ApprenticeshipEpisode episode, ApprenticeshipLearning learning,
+    public CalculateGrowthAndSkillsPayments BuildHiringGrantOnly(ApprenticeshipEpisode episode, ApprenticeshipLearning learning,
         long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerReference)
     {
-        var message = BuildMessage(episode, learning, employerAccountId, fundingAccountId, learnerKey, learnerReference, hiringGrantOnly: true);
-        return message.Earnings.Any() ? message : null;
+        return BuildMessage(episode, learning, employerAccountId, fundingAccountId, learnerKey, learnerReference, hiringGrantOnly: true);
     }
 
     private static CalculateGrowthAndSkillsPayments BuildMessage(ApprenticeshipEpisode episode, ApprenticeshipLearning learning,
@@ -151,9 +150,9 @@ public class ApprenticeshipCalculateGrowthAndSkillsPaymentsEventBuilder : IAppre
                             Price = price.AgreedPrice,
                             StartDate = GetPricePeriodStartDate(price, periodInLearning),
                             EndDate = GetPricePeriodEndDate(price, periodInLearning, periodsInLearning),
-                            CompletionAmount = new ApprenticeshipFunding(price.AgreedPrice, episode.FundingBandMaximum).CompletionPayment,
-                            InstalmentAmount = regularInstalmentsForPrice.Count > 0 ? regularInstalmentsForPrice.Max(o => o.Amount) : 0,
-                            NumberOfInstalments = regularInstalmentsForPrice.Count,
+                            CompletionAmount = hiringGrantOnly ? 0 : new ApprenticeshipFunding(price.AgreedPrice, episode.FundingBandMaximum).CompletionPayment,
+                            InstalmentAmount = hiringGrantOnly || regularInstalmentsForPrice.Count == 0 ? 0 : regularInstalmentsForPrice.Max(o => o.Amount),
+                            NumberOfInstalments = hiringGrantOnly ? 0 : regularInstalmentsForPrice.Count,
                             Periods = priceGroup.Select(x => new EarningPeriod
                             {
                                 EarningType = x.EarningType,

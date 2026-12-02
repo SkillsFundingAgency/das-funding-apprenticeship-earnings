@@ -4,6 +4,7 @@ using EnglishAndMathsDomainModel = SFA.DAS.Funding.ApprenticeshipEarnings.Domain
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Infrastructure.Configuration;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
+using SFA.DAS.Payments.EarningEvents.Messages.External.Commands;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command.ReleaseEarningsCommand;
 
@@ -59,8 +60,8 @@ public class ReleaseEarningsCommandHandler : ICommandHandler<ReleaseEarningsComm
             {
                 if (command.Request.ReleaseType is ReleaseType.All or ReleaseType.OnProgramme)
                 {
+                    _logger.LogInformation("{Handler} - Sending only the hiring grant for EpisodeKey: {EpisodeKey} on LearningKey: {LearningKey} as FundingPlatform is not DAS", nameof(ReleaseEarningsCommandHandler), episode.EpisodeKey, command.LearningKey);
                     await SendHiringGrantOnly(episode, learning, learnerKey, learnerRef, options, cancellationToken);
-                    _logger.LogInformation("{Handler} - Sending only Hiring Grant payments for EpisodeKey: {EpisodeKey} on LearningKey: {LearningKey} as FundingPlatform is not DAS", nameof(ReleaseEarningsCommandHandler), episode.EpisodeKey, command.LearningKey);
                 }
                 else
                 {
@@ -110,8 +111,7 @@ public class ReleaseEarningsCommandHandler : ICommandHandler<ReleaseEarningsComm
         var paymentEvent = _eventBuilder.Build(episode, learning, episode.EmployerAccountId,
             episode.FundingEmployerAccountId ?? episode.EmployerAccountId, learnerKey, learnerRef);
 
-        await _messageSession.Send(paymentEvent, options, cancellationToken);
-        await _messageSession.Publish(new GrowthAndSkillsPaymentsRecalculatedEvent { Command = paymentEvent }, cancellationToken: cancellationToken);
+        await SendAndPublish(paymentEvent, options, cancellationToken);
     }
 
     private async Task SendHiringGrantOnly(ApprenticeshipEpisode episode, ApprenticeshipLearning learning, Guid learnerKey, string learnerRef, SendOptions options, CancellationToken cancellationToken)
@@ -119,12 +119,11 @@ public class ReleaseEarningsCommandHandler : ICommandHandler<ReleaseEarningsComm
         var paymentEvent = _eventBuilder.BuildHiringGrantOnly(episode, learning, episode.EmployerAccountId,
             episode.FundingEmployerAccountId ?? episode.EmployerAccountId, learnerKey, learnerRef);
 
-        if (paymentEvent is null)
-        {
-            _logger.LogInformation("{Handler} - Skipped EpisodeKey: {EpisodeKey} on LearningKey: {LearningKey} as FundingPlatform is not DAS and there is no hiring grant to send", nameof(ReleaseEarningsCommandHandler), episode.EpisodeKey, learning.LearningKey);
-            return;
-        }
+        await SendAndPublish(paymentEvent, options, cancellationToken);
+    }
 
+    private async Task SendAndPublish(CalculateGrowthAndSkillsPayments paymentEvent, SendOptions options, CancellationToken cancellationToken)
+    {
         await _messageSession.Send(paymentEvent, options, cancellationToken);
         await _messageSession.Publish(new GrowthAndSkillsPaymentsRecalculatedEvent { Command = paymentEvent }, cancellationToken: cancellationToken);
     }
@@ -136,8 +135,7 @@ public class ReleaseEarningsCommandHandler : ICommandHandler<ReleaseEarningsComm
             var englishAndMathsEvent = _eventBuilder.BuildForEnglishAndMaths(episode, learning, course, episode.EmployerAccountId,
                 episode.FundingEmployerAccountId ?? episode.EmployerAccountId, learnerKey, learnerRef);
 
-            await _messageSession.Send(englishAndMathsEvent, options, cancellationToken);
-            await _messageSession.Publish(new GrowthAndSkillsPaymentsRecalculatedEvent { Command = englishAndMathsEvent }, cancellationToken: cancellationToken);
+            await SendAndPublish(englishAndMathsEvent, options, cancellationToken);
         }
     }
 

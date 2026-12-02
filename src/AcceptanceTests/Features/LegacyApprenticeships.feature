@@ -25,7 +25,7 @@ Scenario: A legacy apprenticeship with a break, a withdrawal, care details, a tr
 		| StartDate  | EndDate    | OriginalExpectedEndDate |
 		| 2026-10-01 | 2027-01-31 | 2028-08-31              |
 		| 2027-03-01 | 2027-08-15 | 2028-09-30              |
-	And no payments event is sent for the legacy apprenticeship
+	And the payments event is sent to pv2 with no earnings
 
 Scenario: A repeated event is ignored
 	Given Learning has created an approved legacy apprenticeship

@@ -872,7 +872,27 @@ public class WhenBuildingApprenticeshipCalculateGrowthAndSkillsPaymentsEvent
     }
 
     [Test]
-    public void ThenHiringGrantOnly_WhenThereIsNoHiringGrant_ReturnsNull()
+    public void ThenHiringGrantOnly_InstalmentAndCompletionFiguresAreZero()
+    {
+        var startDate = new DateTime(2026, 10, 1);
+        var endDate = new DateTime(2027, 9, 30);
+        var priceKey = Guid.NewGuid();
+        var instalments = new List<ApprenticeshipInstalmentEntity>
+        {
+            new() { Key = Guid.NewGuid(), AcademicYear = 2627, DeliveryPeriod = 3, Amount = 1000m, Type = nameof(InstalmentType.Regular), EpisodePriceKey = priceKey },
+            new() { Key = Guid.NewGuid(), AcademicYear = 2627, DeliveryPeriod = 4, Amount = 1000m, Type = nameof(InstalmentType.Regular), EpisodePriceKey = priceKey }
+        };
+        var (learning, episode, _) = BuildLearning(startDate, endDate, 15000m, instalments, additionalPayments: HiringGrantPayments(), priceKey: priceKey, dateOfBirth: startDate.AddYears(-17));
+
+        var result = _sut.BuildHiringGrantOnly(episode, learning, _fixture.Create<long>(), _fixture.Create<long>(), _fixture.Create<Guid>(), _fixture.Create<string>());
+
+        var pricePeriods = result.Earnings.SelectMany(e => e.PricePeriods).ToList();
+        pricePeriods.Should().NotBeEmpty();
+        pricePeriods.Should().OnlyContain(p => p.NumberOfInstalments == 0 && p.InstalmentAmount == 0 && p.CompletionAmount == 0);
+    }
+
+    [Test]
+    public void ThenHiringGrantOnly_WhenThereIsNoHiringGrant_ThenTheMessageIsStillBuiltWithNoEarnings()
     {
         var startDate = new DateTime(2023, 9, 1);
         var endDate = new DateTime(2024, 6, 30);
@@ -885,7 +905,8 @@ public class WhenBuildingApprenticeshipCalculateGrowthAndSkillsPaymentsEvent
 
         var result = _sut.BuildHiringGrantOnly(episode, learning, _fixture.Create<long>(), _fixture.Create<long>(), _fixture.Create<Guid>(), _fixture.Create<string>());
 
-        result.Should().BeNull();
+        result.Should().NotBeNull();
+        result.Earnings.Should().BeEmpty();
     }
 
     [Test]
