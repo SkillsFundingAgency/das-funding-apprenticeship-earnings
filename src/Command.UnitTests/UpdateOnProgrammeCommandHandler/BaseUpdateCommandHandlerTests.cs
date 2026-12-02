@@ -6,6 +6,7 @@ using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Infrastructure.Configuration;
 using SFA.DAS.Learning.Types;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command.UnitTests.UpdateOnProgrammeCommandHandler;
@@ -31,7 +32,8 @@ public abstract class BaseUpdateCommandHandlerTests
         var handler = new UpdateOnProgrammeCommand.UpdateOnProgrammeCommandHandler(
             _loggerMock.Object,
             _mockRepository.Object,
-            _mockSystemClockService.Object);
+            _mockSystemClockService.Object,
+            new EmployerHiringGrantConfiguration { StartDate = new DateTime(2026, 10, 1) });
 
         return handler;
     }

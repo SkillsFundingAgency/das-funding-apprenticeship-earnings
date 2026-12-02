@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateEnglishAndMathsCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateOnProgrammeCommand;
+using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using SFA.DAS.Learning.Types;
@@ -35,6 +36,9 @@ public class LegacyApprenticeshipsStepDefinitions
 
     [Given("the legacy apprenticeship has learner ref \"(.*)\"")]
     public void GivenALearnerRef(string learnerRef) => _event.LearnerRef = learnerRef;
+
+    [Given("the legacy apprenticeship's employer is non-levy")]
+    public void GivenANonLevyEmployer() => _event.EmployerType = SFA.DAS.Learning.Enums.EmployerType.NonLevy;
 
     [Given("the legacy apprenticeship is funded by account (.*)")]
     public void GivenAFundingAccount(long fundingAccountId) => _event.FundingAccountId = fundingAccountId;
@@ -129,6 +133,22 @@ public class LegacyApprenticeshipsStepDefinitions
     [Then("the legacy apprenticeship is stored as approved without earnings")]
     public async Task ThenItIsStoredAsApprovedWithoutEarnings()
     {
+        var additionalPayments = await AssertStoredAsApprovedWithoutOnProgrammeEarnings();
+
+        additionalPayments.Should().BeEmpty();
+    }
+
+    [Then("the legacy apprenticeship is stored as approved with only the following additional payments")]
+    public async Task ThenItIsStoredAsApprovedWithOnlyTheFollowingAdditionalPayments(Table table)
+    {
+        var additionalPayments = await AssertStoredAsApprovedWithoutOnProgrammeEarnings();
+
+        additionalPayments.Select(x => (x.AdditionalPaymentType, x.Amount, x.DueDate))
+            .Should().BeEquivalentTo(table.CreateSet<AdditionalPaymentRow>().Select(x => (x.Type, x.Amount, x.DueDate)));
+    }
+
+    private async Task<List<ApprenticeshipAdditionalPaymentEntity>> AssertStoredAsApprovedWithoutOnProgrammeEarnings()
+    {
         var learning = await _testContext.SqlDatabase!.GetApprenticeshipLearning(_event.LearningKey);
 
         learning.Should().NotBeNull();
@@ -157,8 +177,9 @@ public class LegacyApprenticeshipsStepDefinitions
         episode.EarningsProfile.OnProgramTotal.Should().Be(0);
         episode.EarningsProfile.CompletionPayment.Should().Be(0);
         episode.EarningsProfile.Instalments.Should().BeEmpty();
-        episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().BeEmpty();
         episode.EarningsProfile.EnglishAndMathsCourses.Should().BeEmpty();
+
+        return episode.EarningsProfile.ApprenticeshipAdditionalPayments;
     }
 
     [Then("the legacy apprenticeship has the following periods in learning")]
@@ -205,6 +226,13 @@ public class LegacyApprenticeshipsStepDefinitions
             }
         ]
     };
+
+    private class AdditionalPaymentRow
+    {
+        public string Type { get; set; } = null!;
+        public decimal Amount { get; set; }
+        public DateTime DueDate { get; set; }
+    }
 
     private class PeriodInLearningRow
     {

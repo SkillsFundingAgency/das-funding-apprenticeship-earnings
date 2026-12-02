@@ -1,7 +1,7 @@
 Feature: Legacy apprenticeships
 
 Apprenticeships approved without the provider having submitted them first come from Learning.
-They are stored as approved, with no earnings, and later updates do not calculate any.
+They are stored as approved, and neither that nor later updates calculate any earnings except the employer hiring grant.
 
 Scenario: A legacy apprenticeship is stored without earnings
 	Given Learning has created an approved legacy apprenticeship
@@ -46,4 +46,34 @@ Scenario: An English and maths update to a legacy apprenticeship is stored witho
 	And the ApprovedLearningCreated event is received
 	When an English and maths update adds a course with learning support to the legacy apprenticeship
 	Then the legacy apprenticeship's English and maths course is stored without earnings
+	And no payments event is sent for the legacy apprenticeship
+
+Scenario: A legacy apprenticeship with a non-levy employer earns only the hiring grant
+	Given Learning has created an approved legacy apprenticeship
+	And the legacy apprenticeship's employer is non-levy
+	When the ApprovedLearningCreated event is received
+	Then the legacy apprenticeship is stored as approved with only the following additional payments
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+		| EmployerHiringGrant | 1000   | 2027-09-30 |
+	And no payments event is sent for the legacy apprenticeship
+
+Scenario: A legacy apprenticeship withdrawn before day 365 earns only the first hiring grant
+	Given Learning has created an approved legacy apprenticeship
+	And the legacy apprenticeship's employer is non-levy
+	And the legacy apprenticeship was withdrawn on 2027-09-29
+	When the ApprovedLearningCreated event is received
+	Then the legacy apprenticeship is stored as approved with only the following additional payments
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+
+Scenario: An on-programme update to a legacy apprenticeship keeps only the hiring grant
+	Given Learning has created an approved legacy apprenticeship
+	And the legacy apprenticeship's employer is non-levy
+	And the ApprovedLearningCreated event is received
+	When an on-programme update changes the legacy apprenticeship's price to 9000
+	Then the legacy apprenticeship is stored as approved with only the following additional payments
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+		| EmployerHiringGrant | 1000   | 2027-09-30 |
 	And no payments event is sent for the legacy apprenticeship

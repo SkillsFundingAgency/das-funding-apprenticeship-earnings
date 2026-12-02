@@ -58,7 +58,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         {
             await HandleExistingLearningNewEpisode(learning, request, fundingBandMaximum);
         }
-        else if (request.IsNewApprenticeshipLearner)
+        else
         {
             await HandleNewLearningAndEpisode(request, fundingBandMaximum);
         }
@@ -136,7 +136,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         CreateUnapprovedApprenticeshipLearningRequest request,
         int fundingBandMaximum)
     {
-        if (!IsOptedIntoEarnings(request))
+        if (!IsOptedIntoEarnings(request) || !request.IsNewApprenticeshipLearner)
         {
             _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, storing it without earnings", request.LearningKey);
 
