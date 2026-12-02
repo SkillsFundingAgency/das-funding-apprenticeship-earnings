@@ -3,6 +3,7 @@ using SFA.DAS.Funding.ApprenticeshipEarnings.Domain;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Infrastructure.Configuration;
 using System.Text.Json;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateOnProgrammeCommand;
@@ -14,15 +15,18 @@ public class UpdateOnProgrammeCommandHandler : ICommandHandler<UpdateOnProgramme
     private readonly ILogger<UpdateOnProgrammeCommandHandler> _logger;
     private readonly ILearningRepository _learningRepository;
     private readonly ISystemClockService _systemClock;
+    private readonly EmployerHiringGrantConfiguration _hiringGrantConfiguration;
 
     public UpdateOnProgrammeCommandHandler(
         ILogger<UpdateOnProgrammeCommandHandler> logger,
         ILearningRepository learningRepository,
-        ISystemClockService systemClock)
+        ISystemClockService systemClock,
+        EmployerHiringGrantConfiguration hiringGrantConfiguration)
     {
         _logger = logger;
         _learningRepository = learningRepository;
         _systemClock = systemClock;
+        _hiringGrantConfiguration = hiringGrantConfiguration;
     }
 
     public async Task<UpdateOnProgrammeResult> Handle(UpdateOnProgrammeCommand command, CancellationToken cancellationToken = default)
@@ -60,12 +64,26 @@ public class UpdateOnProgrammeCommandHandler : ICommandHandler<UpdateOnProgramme
 
         ExecuteAndLog(() => learningDomainModel.UpdateCareDetails(request.Care.HasEHCP, request.Care.IsCareLeaver, request.Care.CareLeaverEmployerConsentGiven, _systemClock), "update Care Details");
 
-        ExecuteAndLog(() => learningDomainModel.Calculate(_systemClock, JsonSerializer.Serialize(command.Request)), "calculation onprogramme earnings");
+        if (episode.UsingEarnAndPayCalc)
+        {
+            ExecuteAndLog(() => learningDomainModel.Calculate(_systemClock, JsonSerializer.Serialize(command.Request)), "calculate on-programme earnings");
+        }
+        else
+        {
+            ExecuteAndLog(episode.Reinstate, "reinstate without calculating on-programme earnings - not UsingEarnAndPayCalc");
+        }
+
+        if (episode.IsApproved)
+        {
+            ExecuteAndLog(() => episode.GenerateHiringGrant(_hiringGrantConfiguration.StartDate, _systemClock), "generate hiring grant");
+        }
 
         ExecuteAndLog(() =>
         {
             var learningSupportPayments = request.LearningSupport
-                .SelectMany(x => LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate))
+                .SelectMany(x => episode.UsingEarnAndPayCalc
+                    ? LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate)
+                    : LearningSupportPayments.GenerateLearningSupportPaymentsWithoutEarnings(x.StartDate, x.EndDate))
                 .DistinctBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.DueDate })
                 .ToList();
 

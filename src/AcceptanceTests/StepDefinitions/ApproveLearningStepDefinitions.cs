@@ -44,6 +44,7 @@ public class ApproveLearningStepDefinitions
         _scenarioContext.Set(request);
     }
 
+    [Given("the apprenticeship creation request is submitted")]
     [When("the apprenticeship creation request is submitted")]
     public async Task WhenTheApprenticeshipCreationRequestIsSubmitted()
     {
@@ -59,14 +60,45 @@ public class ApproveLearningStepDefinitions
         entity!.Episodes.Single(x => x.Key == request.EpisodeKey).EarningsProfile.IsApproved.Should().BeFalse();
     }
 
-    [Then("no apprenticeship earnings profile is created")]
-    public async Task ThenNoApprenticeshipEarningsProfileIsCreated()
+    [Given("the opt in start date is (.*)")]
+    public void GivenTheOptInStartDateIs(DateTime startDate)
+    {
+        _testContext.TestInnerApi!.OptInConfiguration.StartDate = startDate;
+    }
+
+    [Given("provider (.*) is the only provider opted in to earnings and payments")]
+    public void GivenTheOnlyProviderOptedIn(long ukprn)
+    {
+        _testContext.TestInnerApi!.OptInConfiguration.EarningsOptedInProviders = [ukprn];
+        _testContext.TestInnerApi!.OptInConfiguration.PaymentsOptedInProviders = [ukprn];
+    }
+
+    [When("the draft apprenticeship is submitted again with its start date corrected from (.*) to (.*)")]
+    public async Task WhenTheDraftIsSubmittedAgainWithItsStartDateCorrected(DateTime originalStartDate, DateTime correctedStartDate)
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        request.Prices.Single().StartDate.Should().Be(originalStartDate);
+
+        request.Prices.Single().StartDate = correctedStartDate;
+        request.PeriodsInLearning.Single().StartDate = correctedStartDate;
+
+        await _testContext.TestInnerApi.Post("/learning", request);
+    }
+
+    [Then("the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS")]
+    public async Task ThenTheApprenticeshipHasEarningsAndIsPaidByDas()
     {
         var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
         var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
-        entity.Should().BeNull();
+
+        var episode = entity!.Episodes.Single(x => x.Key == request.EpisodeKey);
+        episode.Prices.Single().StartDate.Should().Be(request.Prices.Single().StartDate);
+        episode.UsingEarnAndPayCalc.Should().BeTrue();
+        episode.FundingPlatform.Should().Be(FundingPlatform.DAS);
+        episode.EarningsProfile.Instalments.Should().NotBeEmpty();
     }
 
+    [Given("the apprenticeship is stored without earnings and flagged as not using earn and pay calc")]
     [Then("the apprenticeship is stored without earnings and flagged as not using earn and pay calc")]
     public async Task ThenTheApprenticeshipIsStoredWithoutEarnings()
     {
@@ -79,8 +111,26 @@ public class ApproveLearningStepDefinitions
         episode.FundingPlatform.Should().Be(FundingPlatform.SLD);
         episode.EarningsProfile.Should().NotBeNull();
         episode.EarningsProfile.IsApproved.Should().BeFalse();
+        episode.EarningsProfile.OnProgramTotal.Should().Be(0);
+        episode.EarningsProfile.CompletionPayment.Should().Be(0);
         episode.EarningsProfile.Instalments.Should().BeEmpty();
         episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().OnlyContain(x => x.Amount == 0);
+    }
+
+    [Then("the approved apprenticeship has no on-programme earnings and a latest price of (.*)")]
+    public async Task ThenTheApprovedApprenticeshipHasNoOnProgrammeEarnings(decimal latestPrice)
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+
+        var episode = entity!.Episodes.Single(x => x.Key == request.EpisodeKey);
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(FundingPlatform.SLD);
+        episode.Prices.MaxBy(x => x.StartDate)!.AgreedPrice.Should().Be(latestPrice);
+        episode.EarningsProfile.IsApproved.Should().BeTrue();
+        episode.EarningsProfile.OnProgramTotal.Should().Be(0);
+        episode.EarningsProfile.CompletionPayment.Should().Be(0);
+        episode.EarningsProfile.Instalments.Should().BeEmpty();
     }
 
     [Given("the employer is non-levy")]

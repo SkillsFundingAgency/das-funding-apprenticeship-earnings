@@ -1,5 +1,6 @@
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.ApprenticeshipFunding;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Extensions;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
@@ -13,10 +14,10 @@ public static class HiringGrantPayments
     private const int MinimumAge = 16;
     private const int MaximumAge = 24;
 
-    // Due on day 90 and day 365 of the apprenticeship (start date + 89 days and + 364 days)
+    // Due on day 90 and day 365 in learning (start date + 89 days and + 364 days, moved on by any breaks)
     private static readonly int[] MilestoneDaysAfterStart = [89, 364];
 
-    public static List<IncentivePayment> GenerateHiringGrantPayments(EmployerType employerType, int ageAtStartOfLearning, DateTime apprenticeshipStartDate, DateTime eligibleFromDate)
+    public static List<IncentivePayment> GenerateHiringGrantPayments(EmployerType employerType, int ageAtStartOfLearning, DateTime apprenticeshipStartDate, DateTime eligibleFromDate, DateTime? lastDayOfLearning, IReadOnlyCollection<ApprenticeshipPeriodInLearning> periodsInLearning)
     {
         if (employerType != EmployerType.NonLevy
             || apprenticeshipStartDate < eligibleFromDate
@@ -27,7 +28,8 @@ public static class HiringGrantPayments
         }
 
         return MilestoneDaysAfterStart
-            .Select(days => apprenticeshipStartDate.AddDays(days))
+            .Select(days => LearningMilestone.GetDateReached(apprenticeshipStartDate, days, lastDayOfLearning, periodsInLearning))
+            .OfType<DateTime>()
             .Select(dueDate => new IncentivePayment
             {
                 AcademicYear = dueDate.ToAcademicYear(),

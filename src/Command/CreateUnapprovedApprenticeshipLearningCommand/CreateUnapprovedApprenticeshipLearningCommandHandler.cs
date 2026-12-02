@@ -58,7 +58,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         {
             await HandleExistingLearningNewEpisode(learning, request, fundingBandMaximum);
         }
-        else if (request.IsNewApprenticeshipLearner)
+        else
         {
             await HandleNewLearningAndEpisode(request, fundingBandMaximum);
         }
@@ -76,9 +76,10 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         CreateUnapprovedApprenticeshipLearningRequest request,
         int fundingBandMaximum)
     {
-        if (!IsOptedIntoEarnings(request))
+        var episode = learning.GetEpisode(request.EpisodeKey);
+
+        if (!IsOptedIntoEarnings(request) || IsOnlyStoredAndNoLongerNew(learning, episode, request))
         {
-            var episode = learning.GetEpisode(request.EpisodeKey);
             if (episode.IsApproved)
             {
                 _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, episode is approved so it is left unchanged", request.LearningKey);
@@ -91,6 +92,14 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         }
         else
         {
+            if (IsDraftWithoutEarnings(episode))
+            {
+                var fundingPlatform = GetFundingPlatformOnOptIn(learning, episode, request);
+
+                episode.UseEarnAndPayCalc();
+                episode.SetFundingPlatform(fundingPlatform);
+            }
+
             UpdateAndCalculate(learning, request, fundingBandMaximum);
         }
 
@@ -127,7 +136,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         CreateUnapprovedApprenticeshipLearningRequest request,
         int fundingBandMaximum)
     {
-        if (!IsOptedIntoEarnings(request))
+        if (!IsOptedIntoEarnings(request) || !request.IsNewApprenticeshipLearner)
         {
             _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, storing it without earnings", request.LearningKey);
 
@@ -138,11 +147,40 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
             return;
         }
 
-        var fundingPlatform = IsOptedIntoPayments(request) ? FundingPlatform.DAS : FundingPlatform.SLD;
-        var newLearning = _learningFactory.CreateNewUnapprovedApprenticeship(request, fundingBandMaximum, fundingPlatform);
+        var newLearning = _learningFactory.CreateNewUnapprovedApprenticeship(request, fundingBandMaximum, GetFundingPlatform(request));
 
         UpdateAndCalculate(newLearning, request, fundingBandMaximum);
         await _learningRepository.Add(newLearning);
+    }
+
+    private static bool IsDraftWithoutEarnings(ApprenticeshipEpisode episode)
+    {
+        return !episode.IsApproved && !episode.UsingEarnAndPayCalc;
+    }
+
+    private static bool IsOnlyEpisodeAndOnlyStored(ApprenticeshipLearning learning, ApprenticeshipEpisode episode)
+    {
+        return IsDraftWithoutEarnings(episode) && episode.FundingPlatform == FundingPlatform.SLD && learning.Episodes.Count == 1;
+    }
+
+    /// <summary>
+    /// A learner is only opted in the first time if they are a new apprenticeship learner.
+    /// </summary>
+    private static bool IsOnlyStoredAndNoLongerNew(ApprenticeshipLearning learning, ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
+    {
+        return IsOnlyEpisodeAndOnlyStored(learning, episode) && !request.IsNewApprenticeshipLearner;
+    }
+
+    private FundingPlatform GetFundingPlatformOnOptIn(ApprenticeshipLearning learning, ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
+    {
+        return IsOnlyEpisodeAndOnlyStored(learning, episode)
+            ? GetFundingPlatform(request)
+            : episode.FundingPlatform;
+    }
+
+    private FundingPlatform GetFundingPlatform(CreateUnapprovedApprenticeshipLearningRequest request)
+    {
+        return IsOptedIntoPayments(request) ? FundingPlatform.DAS : FundingPlatform.SLD;
     }
 
     private bool IsOptedIntoEarnings(CreateUnapprovedApprenticeshipLearningRequest request)
