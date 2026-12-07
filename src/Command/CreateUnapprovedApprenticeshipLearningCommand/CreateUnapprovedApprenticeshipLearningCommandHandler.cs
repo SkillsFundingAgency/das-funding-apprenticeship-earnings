@@ -176,9 +176,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
                     EndDate = x.EndDate,
                     OriginalExpectedEndDate = x.OriginalExpectedEndDate
                 }),
-                learningSupportPayments,
-                // Courses on a withdrawn apprenticeship are treated as withdrawn on the same date
-                request.WithdrawalDate));
+                learningSupportPayments));
         }
 
         return courses;

@@ -41,37 +41,6 @@ public class ApprenticeshipLearnerEventPublishingStepDefinitions
         await ApproveLearning(request);
     }
 
-    [Given(@"an unapproved apprenticeship has been submitted")]
-    public async Task GivenAnUnapprovedApprenticeshipHasBeenSubmitted()
-    {
-        await PostUnapprovedApprenticeshipLearning();
-    }
-
-    [Given(@"the unapproved apprenticeship is withdrawn on (.*)")]
-    [When(@"the unapproved apprenticeship is withdrawn on (.*)")]
-    public async Task WhenTheUnapprovedApprenticeshipIsWithdrawn(DateTime withdrawalDate)
-    {
-        _scenarioContext.GetCreateUnapprovedApprenticeshipLearningRequestBuilder().WithWithdrawalDate(withdrawalDate);
-        await PostUnapprovedApprenticeshipLearning();
-    }
-
-    [When(@"the unapproved apprenticeship withdrawal is removed")]
-    public async Task WhenTheUnapprovedApprenticeshipWithdrawalIsRemoved()
-    {
-        _scenarioContext.GetCreateUnapprovedApprenticeshipLearningRequestBuilder().WithWithdrawalDate(null);
-        await PostUnapprovedApprenticeshipLearning();
-    }
-
-    private async Task PostUnapprovedApprenticeshipLearning()
-    {
-        var request = _scenarioContext.GetCreateUnapprovedApprenticeshipLearningRequestBuilder()
-            .Build(_testContext.FundingBandMaximumService.GetFundingBandMaximum());
-
-        await _testContext.TestInnerApi.Post("/learning", request);
-
-        _scenarioContext.Set(request);
-    }
-
     [When(@"the adjusted price has been calculated")]
     public async Task WhenTheAdjustedPriceHasBeenCalculated()
     {

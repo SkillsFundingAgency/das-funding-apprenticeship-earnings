@@ -41,27 +41,6 @@ public class EnglishAndMathsStepDefinitions
         await PutEnglishAndMaths(request);
     }
 
-    [Given(@"the unapproved apprenticeship has the following english and maths courses")]
-    public void GivenTheUnapprovedApprenticeshipHasTheFollowingEnglishAndMathsCourses(Table table)
-    {
-        var items = table.CreateSet<EnglishAndMathsItem>().ToList();
-        _scenarioContext.Set(items, "EnglishAndMathsItems");
-        _scenarioContext.GetCreateUnapprovedApprenticeshipLearningRequestBuilder().WithEnglishAndMaths(items);
-    }
-
-    [Given(@"the unapproved english and maths course has the following learning support")]
-    public void GivenTheUnapprovedEnglishAndMathsCourseHasTheFollowingLearningSupport(Table table)
-    {
-        var learningSupport = table.CreateSet<LearningSupportItem>().ToList();
-        var items = _scenarioContext.Get<List<EnglishAndMathsItem>>("EnglishAndMathsItems");
-        foreach (var item in items)
-        {
-            item.LearningSupport = learningSupport;
-        }
-
-        _scenarioContext.GetCreateUnapprovedApprenticeshipLearningRequestBuilder().WithEnglishAndMaths(items);
-    }
-
     [Given(@"the english and maths course has the following learning support")]
     [When(@"the english and maths course has the following learning support")]
     public async Task GivenTheEnglishAndMathsCourseHasTheFollowingLearningSupport(Table table)
@@ -165,18 +144,6 @@ public class EnglishAndMathsStepDefinitions
 
             return true;
         }, "English and maths earnings history was not archived for the latest version of each course");
-    }
-
-    [Then(@"(\d+) english and maths learning support payments are persisted")]
-    public async Task ThenEnglishAndMathsLearningSupportPaymentsArePersisted(int expectedCount)
-    {
-        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
-
-        var updatedEntity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
-
-        var learningSupportInDb = updatedEntity.Episodes.First().EarningsProfile.EnglishAndMathsCourses.SelectMany(x => x.AdditionalPayments);
-
-        learningSupportInDb.Should().HaveCount(expectedCount);
     }
 
     [Then(@"no english and maths earnings are persisted")]
