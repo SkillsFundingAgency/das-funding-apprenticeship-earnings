@@ -1,9 +1,8 @@
 ﻿using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.EnglishAndMaths;
-using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Interfaces;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.EnglishAndMaths;
 
-public class EnglishAndMathsPeriodInLearning : IPeriodInLearning
+public class EnglishAndMathsPeriodInLearning
 {
     private EnglishAndMathsPeriodInLearningEntity _entity;
 
