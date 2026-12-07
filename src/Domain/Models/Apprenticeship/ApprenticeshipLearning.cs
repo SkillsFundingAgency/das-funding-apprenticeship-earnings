@@ -33,6 +33,13 @@ public class ApprenticeshipLearning : BaseLearning<ApprenticeshipLearningEntity,
     public void GenerateHiringGrant(Guid episodeKey, DateTime eligibleFromDate, ISystemClockService systemClock)
         => GetEpisode(episodeKey).GenerateHiringGrant(eligibleFromDate, systemClock);
 
+    public void CalculateHiringGrantOnly(Guid episodeKey, DateTime eligibleFromDate, ISystemClockService systemClock)
+    {
+        var episode = GetEpisode(episodeKey);
+        episode.CreateBlankEarningsProfile(isApproved: false);
+        episode.GenerateHiringGrant(eligibleFromDate, systemClock);
+    }
+
     public void SetEmployerType(Guid episodeKey, EmployerType employerType)
         => GetEpisode(episodeKey).SetEmployerType(employerType);
 
