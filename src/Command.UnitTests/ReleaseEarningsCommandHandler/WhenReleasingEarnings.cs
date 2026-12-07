@@ -111,7 +111,7 @@ public class WhenReleasingEarnings
     }
 
     [Test]
-    public async Task WhenLearningNotFound_ThenAWarningIsLoggedAndNoPaymentEventIsSent()
+    public async Task WhenLearningNotFound_ThenItIsLoggedAsInformationAndNoPaymentEventIsSent()
     {
         var learningKey = _fixture.Create<Guid>();
         var command = new ReleaseEarningsCommand.ReleaseEarningsCommand(
@@ -126,9 +126,9 @@ public class WhenReleasingEarnings
         _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Never);
         _mockMessageSession.Verify(x => x.Publish(It.IsAny<GrowthAndSkillsPaymentsRecalculatedEvent>(), It.IsAny<PublishOptions>()), Times.Never);
         _mockLogger.Verify(x => x.Log(
-            Microsoft.Extensions.Logging.LogLevel.Warning,
+            Microsoft.Extensions.Logging.LogLevel.Information,
             It.IsAny<Microsoft.Extensions.Logging.EventId>(),
-            It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(learningKey.ToString())),
+            It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(learningKey.ToString()) && state.ToString()!.Contains("not held in Earnings")),
             It.IsAny<Exception?>(),
             It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
     }

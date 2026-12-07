@@ -109,10 +109,6 @@ public class UpdateOnProgrammeCommandHandler : ICommandHandler<UpdateOnProgramme
         var request = command.Request;
         var details = request.ApprovedLearningDetails!;
 
-        _logger.LogWarning(
-            "LearningKey {LearningKey} is not held in Earnings, so it is being created from the on-programme update with only the hiring grant",
-            command.LearningKey);
-
         var learning = _learningFactory.CreateNewUnapprovedApprenticeship(
             BuildCreateRequest(command.LearningKey, request, details),
             request.FundingBandMaximum ?? 0,
@@ -121,6 +117,19 @@ public class UpdateOnProgrammeCommandHandler : ICommandHandler<UpdateOnProgramme
         learning.CalculateHiringGrantOnly(request.ApprenticeshipEpisodeKey, _hiringGrantConfiguration.StartDate, _systemClock);
 
         var episode = learning.GetEpisode(request.ApprenticeshipEpisodeKey);
+
+        if (!episode.EarningsProfile!.AdditionalPayments.Any(x => x.AdditionalPaymentType == InstalmentTypes.EmployerHiringGrant))
+        {
+            _logger.LogInformation(
+                "LearningKey {LearningKey} is not held in Earnings and has no hiring grant, so it is not created",
+                command.LearningKey);
+            return new UpdateOnProgrammeResult(false);
+        }
+
+        _logger.LogWarning(
+            "LearningKey {LearningKey} is not held in Earnings, so it is being created from the on-programme update with only the hiring grant",
+            command.LearningKey);
+
         UpdateLearningSupport(episode, request);
 
         learning.ApproveWithoutReleasing(request.ApprenticeshipEpisodeKey, details.EmployerAccountId, details.FundingAccountId);

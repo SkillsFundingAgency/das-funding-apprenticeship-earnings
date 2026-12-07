@@ -104,6 +104,30 @@ public class WhenLearningIsNotHeld
         result.HasNewEarningsProfileVersionBeenGenerated.Should().BeTrue();
     }
 
+    [TestCase(EmployerType.Levy, null)]
+    [TestCase(EmployerType.NonLevy, "2026-12-01")]
+    public async Task ThenALearnerWithNoHiringGrantIsNotCreatedAndNoNewVersionIsReported(EmployerType employerType, DateTime? withdrawalDate)
+    {
+        var command = BuildCommand();
+        command.Request.ApprovedLearningDetails!.EmployerType = employerType;
+        command.Request.WithdrawalDate = withdrawalDate;
+        if (withdrawalDate.HasValue)
+        {
+            command.Request.PeriodsInLearning.Single().EndDate = withdrawalDate;
+        }
+
+        var result = await Handle(command);
+
+        _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
+        result.HasNewEarningsProfileVersionBeenGenerated.Should().BeFalse();
+        _logger.Verify(x => x.Log(
+            LogLevel.Warning,
+            It.IsAny<EventId>(),
+            It.IsAny<It.IsAnyType>(),
+            It.IsAny<Exception?>(),
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Never);
+    }
+
     [Test]
     public async Task ThenLearningSupportIsStoredWithoutEarnings()
     {
