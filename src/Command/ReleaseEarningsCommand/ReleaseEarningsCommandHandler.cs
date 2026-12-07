@@ -47,7 +47,8 @@ public class ReleaseEarningsCommandHandler : ICommandHandler<ReleaseEarningsComm
         var learning = await _learningRepository.GetApprenticeshipLearning(command.LearningKey);
         if (learning is null)
         {
-            throw new InvalidOperationException($"Apprenticeship learning not found for key: {command.LearningKey}");
+            _logger.LogWarning("{Handler} - Skipped for LearningKey: {LearningKey} as the apprenticeship learning is not held in Earnings", nameof(ReleaseEarningsCommandHandler), command.LearningKey);
+            return;
         }
 
         var options = new SendOptions();

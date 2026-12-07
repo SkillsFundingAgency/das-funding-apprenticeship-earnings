@@ -19,6 +19,7 @@ public class WhenReleasingEarnings
     private Mock<IApprenticeshipCalculateGrowthAndSkillsPaymentsEventBuilder> _mockBuilder = null!;
     private Mock<IMessageSession> _mockMessageSession = null!;
     private PaymentsConfiguration _paymentsConfiguration = null!;
+    private Mock<Microsoft.Extensions.Logging.ILogger<ReleaseEarningsCommand.ReleaseEarningsCommandHandler>> _mockLogger = null!;
     private ReleaseEarningsCommand.ReleaseEarningsCommandHandler _sut = null!;
     private static JsonSerializerOptions _serializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -30,13 +31,14 @@ public class WhenReleasingEarnings
         _mockBuilder = new Mock<IApprenticeshipCalculateGrowthAndSkillsPaymentsEventBuilder>();
         _mockMessageSession = new Mock<IMessageSession>();
         _paymentsConfiguration = new PaymentsConfiguration { PaymentsEndpoint = "payments-queue-name" };
+        _mockLogger = new Mock<Microsoft.Extensions.Logging.ILogger<ReleaseEarningsCommand.ReleaseEarningsCommandHandler>>();
 
         _sut = new ReleaseEarningsCommand.ReleaseEarningsCommandHandler(
             _mockRepository.Object,
             _mockBuilder.Object,
             _mockMessageSession.Object,
             _paymentsConfiguration,
-            Mock.Of<Microsoft.Extensions.Logging.ILogger<ReleaseEarningsCommand.ReleaseEarningsCommandHandler>>());
+            _mockLogger.Object);
     }
 
     private ApprenticeshipEpisodeEntity BuildEpisodeEntity(
@@ -109,7 +111,7 @@ public class WhenReleasingEarnings
     }
 
     [Test]
-    public async Task WhenLearningNotFound_ThrowsException()
+    public async Task WhenLearningNotFound_ThenAWarningIsLoggedAndNoPaymentEventIsSent()
     {
         var learningKey = _fixture.Create<Guid>();
         var command = new ReleaseEarningsCommand.ReleaseEarningsCommand(
@@ -120,8 +122,15 @@ public class WhenReleasingEarnings
 
         Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"Apprenticeship learning not found for key: {learningKey}");
+        await act.Should().NotThrowAsync();
+        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Never);
+        _mockMessageSession.Verify(x => x.Publish(It.IsAny<GrowthAndSkillsPaymentsRecalculatedEvent>(), It.IsAny<PublishOptions>()), Times.Never);
+        _mockLogger.Verify(x => x.Log(
+            Microsoft.Extensions.Logging.LogLevel.Warning,
+            It.IsAny<Microsoft.Extensions.Logging.EventId>(),
+            It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(learningKey.ToString())),
+            It.IsAny<Exception?>(),
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
     }
 
     [Test]
