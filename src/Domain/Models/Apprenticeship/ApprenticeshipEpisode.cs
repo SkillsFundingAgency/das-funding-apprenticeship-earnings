@@ -471,8 +471,8 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
 
         if (string.IsNullOrWhiteSpace(learnerRef)) return;
 
-        // Payments only receive the hiring grant for an episode not opted in, so with no grant there is nothing to send
-        if (FundingPlatform is not Types.FundingPlatform.DAS && !HasHiringGrant) return;
+        // For learners not on our calc and with no hiring grant, there is nothing to send, so short-circuit to avoid sending an empty payments event
+        if (FundingPlatform is not FundingPlatform.DAS && !HasHiringGrant) return;
 
         AddEvent(new ApprenticeshipPayableEarningsUpdatedEvent
         {
