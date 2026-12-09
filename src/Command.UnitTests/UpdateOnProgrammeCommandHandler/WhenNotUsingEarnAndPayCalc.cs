@@ -77,7 +77,7 @@ public class WhenNotUsingEarnAndPayCalc : BaseUpdateCommandHandlerTests
     }
 
     [Test]
-    public async Task ThenLearningSupportIsStoredWithoutEarnings()
+    public async Task ThenNoLearningSupportIsStored()
     {
         var command = BuildCommand(_learning);
         var start = _episode.Prices.Single().StartDate;
@@ -85,8 +85,7 @@ public class WhenNotUsingEarnAndPayCalc : BaseUpdateCommandHandlerTests
 
         await Handle(command);
 
-        _episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().NotBeEmpty()
-            .And.OnlyContain(x => x.AdditionalPaymentType == InstalmentTypes.LearningSupport && x.Amount == 0);
+        _episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().BeEmpty();
     }
 
     [Test]

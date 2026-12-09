@@ -3,7 +3,6 @@ using FluentAssertions;
 using Moq;
 using NUnit.Framework;
 using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.Apprenticeship;
-using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.EnglishAndMaths;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
@@ -104,18 +103,14 @@ public class WhenCreatingBlankEarningsProfile
 
         var courseStart = new DateTime(2021, 2, 1);
         var courseEnd = new DateTime(2021, 4, 30);
-        var learningSupport = LearningSupportPayments
-            .GenerateLearningSupportPaymentsWithoutEarnings(courseStart, courseEnd)
-            .Select(p => new EnglishAndMathsAdditionalPayment(p.AcademicYear, p.DeliveryPeriod, p.Amount, p.DueDate, p.AdditionalPaymentType))
-            .ToList();
         var course = EnglishAndMaths.CreateWithoutEarnings(courseStart, courseEnd, "Maths", "M102", 300, null, null, null, null,
-            [PeriodInLearningHelper.Create(courseStart, courseEnd, courseEnd)], learningSupport);
+            [PeriodInLearningHelper.Create(courseStart, courseEnd, courseEnd)]);
 
         learning.UpdateEnglishAndMathsCourses([course], _mockSystemClockService.Object);
 
         var stored = episode.EarningsProfile!.MathsAndEnglishCourses.Should().ContainSingle().Subject;
         stored.Instalments.Should().BeEmpty();
-        stored.AdditionalPayments.Should().OnlyContain(x => x.Amount == 0m);
+        stored.AdditionalPayments.Should().BeEmpty();
         episode.EarningsProfile.Instalments.Should().BeEmpty();
     }
 

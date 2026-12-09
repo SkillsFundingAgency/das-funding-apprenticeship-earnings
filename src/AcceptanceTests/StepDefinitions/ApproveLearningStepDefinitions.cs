@@ -114,7 +114,7 @@ public class ApproveLearningStepDefinitions
         episode.EarningsProfile.OnProgramTotal.Should().Be(0);
         episode.EarningsProfile.CompletionPayment.Should().Be(0);
         episode.EarningsProfile.Instalments.Should().BeEmpty();
-        episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().OnlyContain(x => x.Amount == 0);
+        episode.EarningsProfile.ApprenticeshipAdditionalPayments.Should().BeEmpty();
     }
 
     [Then("the approved apprenticeship has no on-programme earnings and a latest price of (.*)")]

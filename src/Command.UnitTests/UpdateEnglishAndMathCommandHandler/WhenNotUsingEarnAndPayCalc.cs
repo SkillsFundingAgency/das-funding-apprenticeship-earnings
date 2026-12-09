@@ -37,11 +37,11 @@ public class WhenNotUsingEarnAndPayCalc
     }
 
     [Test]
-    public async Task ThenLearningSupportIsStoredWithoutEarnings()
+    public async Task ThenNoLearningSupportIsStored()
     {
         var course = await UpdateWithOneCourse(usingEarnAndPayCalc: false);
 
-        course.AdditionalPayments.Should().NotBeEmpty().And.OnlyContain(x => x.Amount == 0);
+        course.AdditionalPayments.Should().BeEmpty();
     }
 
     [Test]

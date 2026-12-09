@@ -10,21 +10,6 @@ public static class LearningSupportPayments
     /// </summary>
     public static List<AdditionalPayment> GenerateLearningSupportPayments(DateTime startDate, DateTime endDate)
     {
-        return GenerateSchedule(startDate, endDate, AdditionalPaymentAmounts.LearningSupport);
-    }
-
-    /// <summary>
-    /// Update (store only): generates the same schedule as <see cref="GenerateLearningSupportPayments"/> so the learning support
-    /// periods are recorded, but with a zero amount so that no earnings are held. The rows have identical keys
-    /// (academic year, delivery period, due date, type), so calculating later updates the amounts in place.
-    /// </summary>
-    public static List<AdditionalPayment> GenerateLearningSupportPaymentsWithoutEarnings(DateTime startDate, DateTime endDate)
-    {
-        return GenerateSchedule(startDate, endDate, 0m);
-    }
-
-    private static List<AdditionalPayment> GenerateSchedule(DateTime startDate, DateTime endDate, decimal amount)
-    {
         var learningSupportPayments = new List<AdditionalPayment>();
 
         if (startDate > endDate)
@@ -40,7 +25,7 @@ public static class LearningSupportPayments
             learningSupportPayments.Add(new AdditionalPayment(
                 paymentDate.ToAcademicYear(),
                 paymentDate.ToDeliveryPeriod(),
-                amount,
+                AdditionalPaymentAmounts.LearningSupport,
                 paymentDate,
                 InstalmentTypes.LearningSupport
             ));

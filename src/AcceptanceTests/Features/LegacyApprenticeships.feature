@@ -37,7 +37,7 @@ Scenario: A repeated event is ignored
 Scenario: An on-programme update to a legacy apprenticeship is stored without earnings
 	Given Learning has created an approved legacy apprenticeship
 	And the ApprovedLearningCreated event is received
-	When an on-programme update changes the legacy apprenticeship's price to 9000
+	When an on-programme update with learning support changes the legacy apprenticeship's price to 9000
 	Then the legacy apprenticeship is stored as approved without earnings
 	And no payments event is sent for the legacy apprenticeship
 
@@ -71,7 +71,7 @@ Scenario: An on-programme update to a legacy apprenticeship keeps only the hirin
 	Given Learning has created an approved legacy apprenticeship
 	And the legacy apprenticeship's employer is non-levy
 	And the ApprovedLearningCreated event is received
-	When an on-programme update changes the legacy apprenticeship's price to 9000
+	When an on-programme update with learning support changes the legacy apprenticeship's price to 9000
 	Then the legacy apprenticeship is stored as approved with only the following additional payments
 		| Type                | Amount | DueDate    |
 		| EmployerHiringGrant | 1000   | 2026-12-29 |
