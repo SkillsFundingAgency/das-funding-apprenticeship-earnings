@@ -79,7 +79,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         episode.UsingEarnAndPayCalc.Should().BeFalse();
         episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
         episode.IsApproved.Should().BeFalse();
-        HasNoEarningsButStoredEnglishMathsAndLearningSupport(episode).Should().BeTrue();
+        HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(episode).Should().BeTrue();
         _repository.Verify(x => x.Update(It.IsAny<ApprenticeshipLearning>()), Times.Never);
     }
 
@@ -95,7 +95,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         var episode = learning.GetEpisode(request.EpisodeKey);
         episode.UsingEarnAndPayCalc.Should().BeFalse();
         episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
-        HasNoEarningsButStoredEnglishMathsAndLearningSupport(episode).Should().BeTrue();
+        HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(episode).Should().BeTrue();
         _repository.Verify(x => x.Update(learning), Times.Once);
     }
 
@@ -233,11 +233,12 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
     }
 
     [Test]
-    public async Task Then_Opted_Out_Draft_Learning_Has_A_Blank_Earnings_Profile_With_English_And_Maths_And_Learning_Support_Stored()
+    public async Task Then_Opted_Out_Draft_Learning_Has_A_Blank_Earnings_Profile_With_English_And_Maths_Stored_But_No_Learning_Support()
     {
         _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [];
 
         var request = BuildRequest();
+        request.EnglishAndMaths[0].LearningSupport = [new LearningSupportItem { StartDate = request.LearningSupport[0].StartDate, EndDate = request.LearningSupport[0].EndDate }];
         var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request);
 
         _repository
@@ -246,7 +247,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
 
         await BuildHandler().Handle(command, CancellationToken.None);
 
-        _repository.Verify(x => x.Add(It.Is<ApprenticeshipLearning>(l => HasNoEarningsButStoredEnglishMathsAndLearningSupport(l.GetEpisode(request.EpisodeKey)))), Times.Once);
+        _repository.Verify(x => x.Add(It.Is<ApprenticeshipLearning>(l => HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(l.GetEpisode(request.EpisodeKey)))), Times.Once);
     }
 
     [Test]
@@ -297,7 +298,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         var episode = learning.GetEpisode(request.EpisodeKey);
         episode.UsingEarnAndPayCalc.Should().BeFalse();
         episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
-        HasNoEarningsButStoredEnglishMathsAndLearningSupport(episode).Should().BeTrue();
+        HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(episode).Should().BeTrue();
     }
 
     [Test]
@@ -401,7 +402,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
                profile.AdditionalPayments.All(x => x.Amount > 0);
     }
 
-    private static bool HasNoEarningsButStoredEnglishMathsAndLearningSupport(ApprenticeshipEpisode episode)
+    private static bool HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(ApprenticeshipEpisode episode)
     {
         var profile = episode.EarningsProfile!;
         var course = profile.MathsAndEnglishCourses.Single();
@@ -411,8 +412,8 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
                profile.CompletionPayment == 0 &&
                course.LearnAimRef == "ENG001" &&
                course.Instalments.Count == 0 &&
-               profile.AdditionalPayments.Count > 0 &&
-               profile.AdditionalPayments.All(p => p.Amount == 0);
+               course.AdditionalPayments.Count == 0 &&
+               profile.AdditionalPayments.Count == 0;
     }
 
     [Test]
@@ -467,8 +468,37 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
             !l.GetEpisode(request.EpisodeKey).IsRemoved &&
             !l.GetEpisode(request.EpisodeKey).UsingEarnAndPayCalc &&
             !l.GetEpisode(request.EpisodeKey).EarningsProfile!.IsApproved &&
-            HasNoEarningsButStoredEnglishMathsAndLearningSupport(l.GetEpisode(request.EpisodeKey)))), Times.Once);
+            HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(l.GetEpisode(request.EpisodeKey)))), Times.Once);
         _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Then_Draft_Stored_Without_Earnings_With_English_And_Maths_Is_Left_Unchanged_When_Submitted_Again()
+    {
+        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [];
+
+        var request = BuildRequest();
+        var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request);
+        ApprenticeshipLearning? stored = null;
+        _repository
+            .Setup(x => x.GetApprenticeshipLearning(request.LearningKey))
+            .ReturnsAsync(() => stored);
+        _repository
+            .Setup(x => x.Add(It.IsAny<ApprenticeshipLearning>()))
+            .Callback(new InvocationAction(i => stored = (ApprenticeshipLearning)i.Arguments[0]));
+
+        await BuildHandler().Handle(command, CancellationToken.None);
+        var profile = stored!.GetEpisode(request.EpisodeKey).EarningsProfile!;
+        var version = profile.Version;
+        var courseKey = profile.MathsAndEnglishCourses.Single().Key;
+        stored.FlushEvents();
+
+        await BuildHandler().Handle(command, CancellationToken.None);
+
+        profile = stored.GetEpisode(request.EpisodeKey).EarningsProfile!;
+        profile.Version.Should().Be(version);
+        profile.MathsAndEnglishCourses.Single().Key.Should().Be(courseKey);
+        stored.FlushEvents().OfType<SFA.DAS.Funding.ApprenticeshipEarnings.Types.ApprenticeshipEarningsRecalculatedEvent>().Should().BeEmpty();
     }
 
     [Test]
@@ -489,7 +519,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         await BuildHandler().Handle(command, CancellationToken.None);
 
         _repository.Verify(x => x.Update(It.Is<ApprenticeshipLearning>(l =>
-            HasNoEarningsButStoredEnglishMathsAndLearningSupport(l.GetEpisode(request.EpisodeKey)))), Times.Once);
+            HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(l.GetEpisode(request.EpisodeKey)))), Times.Once);
         existingLearning.FlushEvents().OfType<SFA.DAS.Funding.ApprenticeshipEarnings.Types.ApprenticeshipEarningsRecalculatedEvent>().Should().BeEmpty();
     }
 

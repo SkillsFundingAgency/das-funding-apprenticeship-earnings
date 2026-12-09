@@ -179,10 +179,10 @@ public class UpdateOnProgrammeCommandHandler : ICommandHandler<UpdateOnProgramme
 
     private void UpdateLearningSupport(ApprenticeshipEpisode episode, UpdateOnProgrammeRequest request)
     {
+        if (!episode.UsingEarnAndPayCalc) return;
+
         var learningSupportPayments = request.LearningSupport
-            .SelectMany(x => episode.UsingEarnAndPayCalc
-                ? LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate)
-                : LearningSupportPayments.GenerateLearningSupportPaymentsWithoutEarnings(x.StartDate, x.EndDate))
+            .SelectMany(x => LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate))
             .DistinctBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.DueDate })
             .ToList();
 
