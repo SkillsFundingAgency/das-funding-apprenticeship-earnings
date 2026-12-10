@@ -56,9 +56,9 @@ public class WhenGeneratingInstalments
         var actualInstallments = OnProgramPayments.GenerateEarningsForEpisodePrices(periodInLearnings, fundingBandMax, out var onProgramTotal, out var completionPayment);
 
         actualInstallments.Should().HaveCount(36);
-        actualInstallments.Where(x => x.Amount == (decimal)333.33333).Should().HaveCount(1);
-        actualInstallments.Where(x => x.Amount == (decimal)401.90476).Should().HaveCount(5);
-        actualInstallments.Where(x => x.Amount == (decimal)375.23810).Should().HaveCount(30);
+        actualInstallments.Where(x => x.Amount == (decimal)333.33333M).Should().HaveCount(1);
+        actualInstallments.Where(x => x.Amount == (decimal)401.90476M).Should().HaveCount(5);
+        actualInstallments.Where(x => x.Amount == (decimal)375.23810M).Should().HaveCount(30);
         onProgramTotal.Should().Be(13600);
         completionPayment.Should().Be(3400);
     }
