@@ -85,6 +85,15 @@ public class ApproveLearningStepDefinitions
         await _testContext.TestInnerApi.Post("/learning", request);
     }
 
+    [Given("the draft apprenticeship is submitted again, withdrawn on (.*)")]
+    public async Task GivenTheDraftIsSubmittedAgainWithdrawn(DateTime withdrawalDate)
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        request.WithdrawalDate = withdrawalDate;
+
+        await _testContext.TestInnerApi.Post("/learning", request);
+    }
+
     [Then("the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS")]
     public async Task ThenTheApprenticeshipHasEarningsAndIsPaidByDas()
     {
