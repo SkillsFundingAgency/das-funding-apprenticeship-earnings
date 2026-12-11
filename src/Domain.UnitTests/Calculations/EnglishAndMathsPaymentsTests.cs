@@ -138,6 +138,40 @@ public class EnglishAndMathsPaymentsTests
         result.Should().BeEmpty();
     }
 
+    [TestCase("2027-01-17", "2027-01-31", Description = "Break in learning on a census date, qualifying period met")]
+    [TestCase("2027-01-18", "2027-02-01", Description = "Break in learning after a census date, qualifying period met")]
+    public void GenerateMathsAndEnglishPayments_ShouldReturnOneInstalment_WhenBreakInLearningOnOrAfterACensusDateAndQualifyingPeriodMet(string startDate, string pauseDate)
+    {
+        // Arrange
+        var course = CreateEnglishAndMathsCourse(DateTime.Parse(startDate), new DateTime(2027, 5, 5), "E102", 400, pauseDate: DateTime.Parse(pauseDate));
+
+        // Act
+        var result = EnglishAndMathsPayments.GenerateInstalments(course);
+
+        // Assert
+        result.Should().ContainSingle();
+        result.Single().Amount.Should().Be(100);
+        result.Single().AcademicYear.Should().Be(2627);
+        result.Single().DeliveryPeriod.Should().Be(6);
+        result.Single().Type.Should().Be(EnglishAndMathsInstalmentType.Regular.ToString());
+    }
+
+    [TestCase("2027-01-19", "2027-01-31", Description = "Break in learning on a census date, qualifying period not met")]
+    [TestCase("2027-01-20", "2027-02-01", Description = "Break in learning after a census date, qualifying period not met")]
+    [TestCase("2027-01-01", "2027-01-13", Description = "Break in learning before a census date, qualifying period not met")]
+    [TestCase("2027-01-01", "2027-01-15", Description = "Break in learning before a census date, qualifying period met")]
+    public void GenerateMathsAndEnglishPayments_ShouldNotReturnAnyInstalments_WhenBreakInLearningBeforeQualifyingPeriodOrBeforeACensusDate(string startDate, string pauseDate)
+    {
+        // Arrange
+        var course = CreateEnglishAndMathsCourse(DateTime.Parse(startDate), new DateTime(2027, 5, 5), "E102", 400, pauseDate: DateTime.Parse(pauseDate));
+
+        // Act
+        var result = EnglishAndMathsPayments.GenerateInstalments(course);
+
+        // Assert
+        result.Should().BeEmpty();
+    }
+
     [TestCase(168, 42, true)]
     [TestCase(168, 41, false)]
     [TestCase(14, 14, true)]
@@ -310,7 +344,7 @@ public class EnglishAndMathsPaymentsTests
         act.Should().NotThrow<DivideByZeroException>();
     }
 
-    private EnglishAndMaths CreateEnglishAndMathsCourse(DateTime startDate, DateTime endDate, string courseCode = "M101", decimal amount = 300, DateTime? withdrawalDate = null, decimal? combinedFundingAdjustmentPercentage = null, DateTime? completionDate = null)
+    private EnglishAndMaths CreateEnglishAndMathsCourse(DateTime startDate, DateTime endDate, string courseCode = "M101", decimal amount = 300, DateTime? withdrawalDate = null, decimal? combinedFundingAdjustmentPercentage = null, DateTime? completionDate = null, DateTime? pauseDate = null)
     {
         var model = new EnglishAndMathsEntity
         {
@@ -322,11 +356,12 @@ public class EnglishAndMathsPaymentsTests
             Amount = amount,
             WithdrawalDate = withdrawalDate,
             CompletionDate = completionDate,
+            PauseDate = pauseDate,
             CombinedFundingAdjustmentPercentage = combinedFundingAdjustmentPercentage,
             PeriodsInLearning = [ new EnglishAndMathsPeriodInLearningEntity
             {
                 StartDate = startDate,
-                EndDate = endDate,
+                EndDate = pauseDate ?? endDate,
                 OriginalExpectedEndDate = endDate,
             } ]
         };
