@@ -44,8 +44,7 @@ public class CreateApprovedLegacyLearningCommandHandler : ICommandHandler<Create
 
         var learning = _learningFactory.CreateNewUnapprovedApprenticeship(BuildRequest(command), NoFundingBandMaximum, FundingPlatform.SLD);
 
-        learning.GetEpisode(command.EpisodeKey).CreateBlankEarningsProfile(isApproved: false);
-        learning.GenerateHiringGrant(command.EpisodeKey, _hiringGrantConfiguration.StartDate, _systemClock);
+        learning.CalculateHiringGrantOnly(command.EpisodeKey, _hiringGrantConfiguration.StartDate, _systemClock);
         learning.Approve(command.EpisodeKey, command.EmployerAccountId, command.FundingAccountId, command.LearnerKey, command.LearnerRef);
 
         await _learningRepository.Add(learning);

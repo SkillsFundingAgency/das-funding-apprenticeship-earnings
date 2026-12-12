@@ -2,6 +2,7 @@
 using Microsoft.Extensions.Logging;
 using Moq;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateOnProgrammeCommand;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Factories;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
@@ -32,6 +33,7 @@ public abstract class BaseUpdateCommandHandlerTests
         var handler = new UpdateOnProgrammeCommand.UpdateOnProgrammeCommandHandler(
             _loggerMock.Object,
             _mockRepository.Object,
+            new LearningFactory(),
             _mockSystemClockService.Object,
             new EmployerHiringGrantConfiguration { StartDate = new DateTime(2026, 10, 1) });
 

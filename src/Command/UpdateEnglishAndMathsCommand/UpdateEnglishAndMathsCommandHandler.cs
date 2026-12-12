@@ -41,8 +41,8 @@ public class UpdateEnglishAndMathsCommandHandler : ICommandHandler<UpdateEnglish
 
         if (learningDomainModel == null)
         {
-            _logger.LogInformation(
-                "No draft Earnings found for LearningKey {LearningKey} on update - expected when earnings generation is disabled",
+            _logger.LogWarning(
+                "LearningKey {LearningKey} is not held in Earnings, so the English and maths update is skipped",
                 command.LearningKey);
             return new UpdateEnglishAndMathsResult(false);
         }
