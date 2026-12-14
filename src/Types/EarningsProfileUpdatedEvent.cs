@@ -8,8 +8,19 @@ public class ShortCourseEarningsProfileUpdatedEvent
     public Guid Version { get; set; }
     public decimal OnProgramTotal { get; set; }
     public decimal CompletionPayment { get; set; }
-    public List<Instalment> Instalments { get; set; } = null!;
+    public List<ShortCourseEarningsProfileInstalment> Instalments { get; set; } = null!;
     public bool InitialGeneration { get; set; }
+}
+
+public class ShortCourseEarningsProfileInstalment
+{
+    public Guid Key { get; set; }
+    public Guid EpisodePriceKey { get; set; }
+    public string Type { get; set; }
+    public short AcademicYear { get; set; }
+    public byte DeliveryPeriod { get; set; }
+    public decimal Amount { get; set; }
+    public bool IsPayable { get; set; }
 }
 
 public class EarningsProfileUpdatedEvent

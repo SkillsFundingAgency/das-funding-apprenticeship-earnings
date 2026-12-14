@@ -103,8 +103,7 @@ public class ShortCourseEpisode : BaseEpisode<ShortCourseEpisodeEntity, ShortCou
 
     public override void Approve(long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerRef)
     {
-        _earningsProfile!.Approve();
-        ShortCoursePayments.SetPayability(_earningsProfile.Instalments.ToList(), true, _entity.Milestones);
+        _earningsProfile!.Approve(_entity.Milestones);
         _entity.EmployerAccountId = employerAccountId;
         _entity.FundingEmployerAccountId = fundingAccountId;
 
