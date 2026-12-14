@@ -43,10 +43,12 @@ public class EnglishAndMaths
     public string LearnAimRef { get; set; } = null!;
     public bool IsRemoved { get; set; }
     public List<EnglishAndMathsInstalments> Instalments { get; set; } = [];
+    public List<AdditionalPayment> AdditionalPayments { get; set; } = [];
 }
 
 public class EnglishAndMathsInstalments
 {
+    public string Type { get; set; }
     public short AcademicYear { get; set; }
     public byte DeliveryPeriod { get; set; }
     public decimal Amount { get; set; }
