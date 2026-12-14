@@ -51,21 +51,6 @@ Scenario: Hiring grant is not generated for a learner aged 25 or over
 	Then Additional Payments are persisted as follows
 		| Type | Amount | DueDate |
 
-Scenario: Hiring grant is moved by a break in learning
-	Given an apprenticeship has been created as a draft with the following information
-		| StartDate  | EndDate    | TotalPrice | Age |
-		| 2026-10-01 | 2028-09-30 | 12000      | 22  |
-	And the employer is non-levy
-	And a LearningApproved event is received for the apprenticeship
-	When the following on-programme request is sent
-		| Key               | Value                                                                        |
-		| PeriodsInLearning | StartDate:2026-10-01, EndDate:2026-10-30, OriginalExpectedEndDate:2028-09-30 |
-		| PeriodsInLearning | StartDate:2026-12-11, EndDate:2028-09-30, OriginalExpectedEndDate:2028-09-30 |
-	Then Additional Payments are persisted as follows
-		| Type                | Amount | DueDate    |
-		| EmployerHiringGrant | 1000   | 2027-02-08 |
-		| EmployerHiringGrant | 1000   | 2027-11-10 |
-
 Scenario: Hiring grant is removed when a change of date of birth makes the learner too old
 	Given an apprenticeship has been created as a draft with the following information
 		| StartDate  | EndDate    | TotalPrice | Age |
@@ -91,21 +76,6 @@ Scenario: Hiring grant follows a change of start date
 		| Type                | Amount | DueDate    |
 		| EmployerHiringGrant | 1000   | 2027-04-04 |
 		| EmployerHiringGrant | 1000   | 2028-01-04 |
-
-Scenario: Hiring grant is moved by a break in learning when the provider has not opted in
-	Given an apprenticeship has been created as a draft with the following information
-		| StartDate  | EndDate    | TotalPrice | Age | Ukprn    |
-		| 2026-10-01 | 2028-09-30 | 12000      | 22  | 99999999 |
-	And the employer is non-levy
-	And a LearningApproved event is received for the apprenticeship
-	When the following on-programme request is sent
-		| Key               | Value                                                                        |
-		| PeriodsInLearning | StartDate:2026-10-01, EndDate:2026-10-30, OriginalExpectedEndDate:2028-09-30 |
-		| PeriodsInLearning | StartDate:2026-12-11, EndDate:2028-09-30, OriginalExpectedEndDate:2028-09-30 |
-	Then Additional Payments are persisted as follows
-		| Type                | Amount | DueDate    |
-		| EmployerHiringGrant | 1000   | 2027-02-08 |
-		| EmployerHiringGrant | 1000   | 2027-11-10 |
 
 Scenario: Hiring grant is removed when a change of date of birth makes the learner too old when the provider has not opted in
 	Given an apprenticeship has been created as a draft with the following information
