@@ -14,6 +14,7 @@ public class PaymentsReconciliationPeriodEntity
     public long EmployerAccountId { get; set; }
     public short AcademicYear { get; set; }
     public byte DeliveryPeriod { get; set; }
+    public string EarningType { get; set; } = null!;
     [Precision(15, 5)]
     public decimal Amount { get; set; }
 }

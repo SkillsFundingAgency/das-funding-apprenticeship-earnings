@@ -2,23 +2,19 @@ CREATE TABLE [Query].[PaymentsReconciliationMessage]
 (
     [Key] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY,
     [Ukprn] BIGINT NOT NULL,
+    [Uln] BIGINT NOT NULL,
+    [CourseCode] NVARCHAR(50) NOT NULL,
     [LearningKey] UNIQUEIDENTIFIER NOT NULL,
     [EarningsId] UNIQUEIDENTIFIER NOT NULL,
     [CourseType] NVARCHAR(50) NOT NULL DEFAULT '',
     [TotalAmount] DECIMAL(15,5) NOT NULL,
-    -- Timestamp decoded from EarningsId (a UUIDv7-style GUID) via UUIDNext.Tools.UuidDecoder.
-    -- This is the same value PV2's GSLEarningsService.CompareTimestamps uses to decide which
-    -- EarningsId is authoritative for a (UKPRN, ULN, CourseCode) - i.e. what Payments actually
-    -- treats as "current" - so "latest per learning" reconciliation queries must order by this,
-    -- not RecordedDate, to match what was really applied downstream.
+    -- Decoded from EarningsId; PV2 keeps a message only if this is strictly newer than every one it holds for (UKPRN, ULN, CourseCode).
     [EarningsGeneratedDate] DATETIME NOT NULL,
-    -- When this reconciliation subscriber processed the event - not a real "sent to Payments"
-    -- timestamp (that would be NServiceBus's Headers.TimeSent on the outbound message, which
-    -- this doesn't capture). Useful for "as of when do we have visibility" reporting only.
+    -- When this subscriber processed the event, not when the message was sent to Payments.
     [RecordedDate] DATETIME NOT NULL DEFAULT GETUTCDATE()
 )
 GO
-CREATE INDEX IX_LearningKey_EarningsGeneratedDate ON Query.[PaymentsReconciliationMessage] (LearningKey, EarningsGeneratedDate DESC) INCLUDE (Ukprn)
+CREATE INDEX IX_Ukprn_Uln_CourseCode_EarningsGeneratedDate ON Query.[PaymentsReconciliationMessage] (Ukprn, Uln, CourseCode, EarningsGeneratedDate DESC, RecordedDate)
 GO
 CREATE INDEX IX_Ukprn_RecordedDate ON Query.[PaymentsReconciliationMessage] (Ukprn, RecordedDate)
 GO

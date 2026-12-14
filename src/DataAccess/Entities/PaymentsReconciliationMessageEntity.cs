@@ -11,6 +11,8 @@ public class PaymentsReconciliationMessageEntity
     [DatabaseGenerated(DatabaseGeneratedOption.None)]
     public Guid Key { get; set; }
     public long Ukprn { get; set; }
+    public long Uln { get; set; }
+    public string CourseCode { get; set; } = null!;
     public Guid LearningKey { get; set; }
     public Guid EarningsId { get; set; }
     public string CourseType { get; set; } = null!;

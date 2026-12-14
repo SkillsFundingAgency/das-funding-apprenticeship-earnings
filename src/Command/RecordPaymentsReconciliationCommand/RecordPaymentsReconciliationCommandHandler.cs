@@ -18,31 +18,29 @@ public class RecordPaymentsReconciliationCommandHandler(
 
         var periods = command.PaymentsCommand.Earnings
             .SelectMany(earning => earning.PricePeriods.SelectMany(pricePeriod => pricePeriod.Periods)
-                .Select(period => new { earning.AcademicYear, period.DeliveryPeriod, period.Amount, EmployerAccountId = period.Employer.AccountId }))
-            .GroupBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.EmployerAccountId })
+                .Select(period => new { earning.AcademicYear, period.DeliveryPeriod, period.EarningType, period.Amount, EmployerAccountId = period.Employer.AccountId }))
+            .GroupBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.EmployerAccountId, x.EarningType })
             .Select(group => new PaymentsReconciliationPeriodEntity
             {
                 Key = Guid.NewGuid(),
                 EmployerAccountId = group.Key.EmployerAccountId,
                 AcademicYear = group.Key.AcademicYear,
                 DeliveryPeriod = group.Key.DeliveryPeriod,
+                EarningType = group.Key.EarningType.ToString(),
                 Amount = group.Sum(x => x.Amount)
             })
             .ToList();
 
-        // EarningsId is a UUIDv7-style GUID with a generation timestamp embedded in it. PV2 itself
-        // decodes this same value (GSLEarningsService.CompareTimestamps) to decide which EarningsId
-        // is authoritative for a learner/course, independent of message send or receive order - so
-        // reconciliation's "latest per learning" ordering must use the same decoded value, not
-        // RecordedDate, to stay aligned with what Payments actually applies.
+        // The same decoded value PV2 uses to decide which message is latest per (UKPRN, ULN, CourseCode).
         UuidDecoder.TryDecodeTimestamp(command.PaymentsCommand.EarningsId, out var earningsGeneratedDate);
 
-        // Written even when Earnings is empty (e.g. a removal) so that this message becomes the
-        // latest record for the learning, superseding any prior positive total for it.
+        // Written even when there are no earnings (e.g. a removal), so it supersedes the previous total.
         var message = new PaymentsReconciliationMessageEntity
         {
             Key = Guid.NewGuid(),
             Ukprn = command.PaymentsCommand.UKPRN,
+            Uln = command.PaymentsCommand.Learner.ULN,
+            CourseCode = command.PaymentsCommand.Training.CourseCode,
             LearningKey = command.PaymentsCommand.Training.LearningKey,
             EarningsId = command.PaymentsCommand.EarningsId,
             CourseType = command.PaymentsCommand.Training.CourseType.ToString(),
