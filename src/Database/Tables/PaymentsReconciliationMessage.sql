@@ -10,11 +10,11 @@ CREATE TABLE [Query].[PaymentsReconciliationMessage]
     [TotalAmount] DECIMAL(15,5) NOT NULL,
     -- Decoded from EarningsId; PV2 keeps a message only if this is strictly newer than every one it holds for (UKPRN, ULN, CourseCode).
     [EarningsGeneratedDate] DATETIME NOT NULL,
-    -- When this subscriber processed the event, not when the message was sent to Payments.
-    [RecordedDate] DATETIME NOT NULL DEFAULT GETUTCDATE()
+    -- NServiceBus's sent time for our event, which is published straight after the send to Payments. Use this for payment window cut-offs.
+    [SentDate] DATETIME NOT NULL
 )
 GO
-CREATE INDEX IX_Ukprn_Uln_CourseCode_EarningsGeneratedDate ON Query.[PaymentsReconciliationMessage] (Ukprn, Uln, CourseCode, EarningsGeneratedDate DESC, RecordedDate)
+CREATE INDEX IX_Ukprn_Uln_CourseCode_EarningsGeneratedDate ON Query.[PaymentsReconciliationMessage] (Ukprn, Uln, CourseCode, EarningsGeneratedDate DESC, SentDate)
 GO
-CREATE INDEX IX_Ukprn_RecordedDate ON Query.[PaymentsReconciliationMessage] (Ukprn, RecordedDate)
+CREATE INDEX IX_Ukprn_SentDate ON Query.[PaymentsReconciliationMessage] (Ukprn, SentDate)
 GO

@@ -4,10 +4,12 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command.RecordPaymentsReconcili
 
 public class RecordPaymentsReconciliationCommand : ICommand
 {
-    public RecordPaymentsReconciliationCommand(CalculateGrowthAndSkillsPayments paymentsCommand)
+    public RecordPaymentsReconciliationCommand(CalculateGrowthAndSkillsPayments paymentsCommand, DateTime sentDate)
     {
         PaymentsCommand = paymentsCommand;
+        SentDate = sentDate;
     }
 
     public CalculateGrowthAndSkillsPayments PaymentsCommand { get; }
+    public DateTime SentDate { get; }
 }

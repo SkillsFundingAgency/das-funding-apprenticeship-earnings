@@ -1,14 +1,12 @@
 using Microsoft.Extensions.Logging;
 using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
-using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
 using UUIDNext.Tools;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command.RecordPaymentsReconciliationCommand;
 
 public class RecordPaymentsReconciliationCommandHandler(
     IPaymentsReconciliationRepository repository,
-    ISystemClockService systemClockService,
     ILogger<RecordPaymentsReconciliationCommandHandler> logger)
     : ICommandHandler<RecordPaymentsReconciliationCommand>
 {
@@ -46,7 +44,7 @@ public class RecordPaymentsReconciliationCommandHandler(
             CourseType = command.PaymentsCommand.Training.CourseType.ToString(),
             TotalAmount = periods.Sum(x => x.Amount),
             EarningsGeneratedDate = earningsGeneratedDate,
-            RecordedDate = systemClockService.UtcNow.UtcDateTime,
+            SentDate = command.SentDate,
             Periods = periods
         };
 

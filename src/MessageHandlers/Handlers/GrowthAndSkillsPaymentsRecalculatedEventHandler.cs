@@ -16,6 +16,8 @@ public class GrowthAndSkillsPaymentsRecalculatedEventHandler(
     {
         logger.LogInformation("{FunctionName} processing LearningKey: {LearningKey}", nameof(GrowthAndSkillsPaymentsRecalculatedEventHandler), message.Command.Training.LearningKey);
 
-        await recordPaymentsReconciliationCommandHandler.Handle(new RecordPaymentsReconciliationCommand(message.Command), context.CancellationToken);
+        var sentDate = DateTimeOffsetHelper.ToDateTimeOffset(context.MessageHeaders[Headers.TimeSent]).UtcDateTime;
+
+        await recordPaymentsReconciliationCommandHandler.Handle(new RecordPaymentsReconciliationCommand(message.Command, sentDate), context.CancellationToken);
     }
 }

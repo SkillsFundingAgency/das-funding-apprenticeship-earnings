@@ -19,7 +19,7 @@ public class PaymentsReconciliationMessageEntity
     [Precision(15, 5)]
     public decimal TotalAmount { get; set; }
     public DateTime EarningsGeneratedDate { get; set; }
-    public DateTime RecordedDate { get; set; }
+    public DateTime SentDate { get; set; }
 
     public List<PaymentsReconciliationPeriodEntity> Periods { get; set; } = null!;
 }
