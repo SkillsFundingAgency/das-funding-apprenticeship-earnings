@@ -111,10 +111,10 @@ public class TestInnerApi : IDisposable
         return JsonConvert.DeserializeObject<TResponse>(json);
     }
 
-    public async Task Post<T>(string route, T body)
+    public async Task<HttpResponseMessage> Post<T>(string route, T body)
     {
         var content = new StringContent(JsonConvert.SerializeObject(body), Encoding.UTF8, "application/json");
-        var response = await _httpClient.PostAsync(route, content);
+        return await _httpClient.PostAsync(route, content);
     }
 
     public async Task<T?> Get<T>(string route)

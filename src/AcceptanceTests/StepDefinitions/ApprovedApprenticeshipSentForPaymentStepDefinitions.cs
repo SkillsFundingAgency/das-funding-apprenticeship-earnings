@@ -20,6 +20,7 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.StepDefinitions
     {
         private readonly ScenarioContext _scenarioContext;
         private readonly TestContext _testContext;
+        private const string ReleaseResponseKey = "ReleaseEarningsResponse";
 
         public ApprovedApprenticeshipSentForPaymentStepDefinitions(ScenarioContext scenarioContext, TestContext testContext)
         {
@@ -194,11 +195,18 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.StepDefinitions
         {
             // (the outer does this when an update response reports a new earnings profile version)
             var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
-            await _testContext.TestInnerApi.Post($"/learning/{request.LearningKey}/release-earnings", new
+            var response = await _testContext.TestInnerApi.Post($"/learning/{request.LearningKey}/release-earnings", new
             {
                 LearnerKey = _scenarioContext.GetLearnerKey(),
                 LearnerRef = _scenarioContext.GetLearnerRef()
             });
+            _scenarioContext.Set(response, ReleaseResponseKey);
+        }
+
+        [Then("the release succeeds")]
+        public void ThenTheReleaseSucceeds()
+        {
+            _scenarioContext.Get<System.Net.Http.HttpResponseMessage>(ReleaseResponseKey).IsSuccessStatusCode.Should().BeTrue();
         }
 
         [Then(@"the payments event is sent to pv2 with (\d+) learning support earnings matching the stored learning support")]

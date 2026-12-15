@@ -107,7 +107,7 @@ public class WhenReleasingEarnings
     }
 
     [Test]
-    public async Task WhenLearningNotFound_ThrowsException()
+    public async Task WhenLearningNotFound_ThenNoPaymentEventIsSent()
     {
         var learningKey = _fixture.Create<Guid>();
         var command = new ReleaseEarningsCommand.ReleaseEarningsCommand(
@@ -118,8 +118,9 @@ public class WhenReleasingEarnings
 
         Func<Task> act = async () => await _sut.Handle(command, CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"Apprenticeship learning not found for key: {learningKey}");
+        await act.Should().NotThrowAsync();
+        _mockMessageSession.Verify(x => x.Send(It.IsAny<CalculateGrowthAndSkillsPayments>(), It.IsAny<SendOptions>()), Times.Never);
+        _mockMessageSession.Verify(x => x.Publish(It.IsAny<GrowthAndSkillsPaymentsRecalculatedEvent>(), It.IsAny<PublishOptions>()), Times.Never);
     }
 
     [Test]
