@@ -458,11 +458,16 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
         _entity.FundingBandMaximum = fundingBandMaximum;
     }
 
-    public override void Approve(long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerRef)
+    public void ApproveWithoutReleasing(long employerAccountId, long fundingAccountId)
     {
         _earningsProfile!.Approve();
         _entity.EmployerAccountId = employerAccountId;
         _entity.FundingEmployerAccountId = fundingAccountId;
+    }
+
+    public override void Approve(long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerRef)
+    {
+        ApproveWithoutReleasing(employerAccountId, fundingAccountId);
 
         if (!string.IsNullOrWhiteSpace(learnerRef))
         {

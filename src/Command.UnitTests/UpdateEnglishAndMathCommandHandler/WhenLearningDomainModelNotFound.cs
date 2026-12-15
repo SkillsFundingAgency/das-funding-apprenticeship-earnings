@@ -39,4 +39,34 @@ public class WhenLearningDomainModelNotFound
         // Assert
         _mockRepository.Verify(x => x.Update(It.IsAny<ApprenticeshipLearning>()), Times.Never);
     }
+
+    [Test]
+    public async Task Handle_ShouldLogAWarningNamingTheLearning_WhenLearningDomainModelIsNull()
+    {
+        // Arrange
+        var command = new UpdateEnglishAndMathsCommand.UpdateEnglishAndMathsCommand(
+            Guid.NewGuid(),
+            new UpdateEnglishAndMathsRequest { EnglishAndMaths = new List<EnglishAndMathsItem>() });
+
+        _mockRepository
+            .Setup(x => x.GetApprenticeshipLearning(command.LearningKey))
+            .ReturnsAsync((ApprenticeshipLearning)null);
+
+        var sut = new UpdateEnglishAndMathsCommandHandler(
+            _mockLogger.Object,
+            _mockRepository.Object,
+            _mockSystemClock.Object
+        );
+
+        // Act
+        await sut.Handle(command);
+
+        // Assert
+        _mockLogger.Verify(x => x.Log(
+            LogLevel.Warning,
+            It.IsAny<EventId>(),
+            It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(command.LearningKey.ToString())),
+            It.IsAny<Exception?>(),
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+    }
 }

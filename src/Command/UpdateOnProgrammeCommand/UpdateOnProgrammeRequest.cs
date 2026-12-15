@@ -21,6 +21,18 @@ public class UpdateOnProgrammeRequest
     public Care Care { get; set; }
     public List<LearningSupportItem> LearningSupport { get; set; } = [];
     public bool FurtherApprovalRequired { get; set; }
+    public ApprovedLearningDetails? ApprovedLearningDetails { get; set; }
+}
+
+public class ApprovedLearningDetails
+{
+    public long ApprovalsApprenticeshipId { get; set; }
+    public string Uln { get; set; } = string.Empty;
+    public long Ukprn { get; set; }
+    public string TrainingCode { get; set; } = string.Empty;
+    public long EmployerAccountId { get; set; }
+    public long FundingAccountId { get; set; }
+    public EmployerType EmployerType { get; set; }
 }
 
 public class PeriodInLearningItem : IPeriodInLearning

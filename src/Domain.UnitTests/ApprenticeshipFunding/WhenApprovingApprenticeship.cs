@@ -109,4 +109,35 @@ public class WhenApprovingApprenticeship
         var events = apprenticeship.FlushEvents();
         events.OfType<ApprenticeshipPayableEarningsUpdatedEvent>().Should().BeEmpty();
     }
+
+    [Test]
+    public void ThenApprovingWithoutReleasingApprovesTheEarningsProfileAndSetsTheAccounts()
+    {
+        var apprenticeship = _fixture.CreateLearning();
+        apprenticeship.Calculate(_mockSystemClock.Object, string.Empty, initialGenerationIsApproved: false);
+        var episode = apprenticeship.Episodes.Single();
+        episode.EarningsProfile!.IsApproved.Should().BeFalse();
+
+        var employerAccountId = _fixture.Create<long>();
+        var fundingAccountId = _fixture.Create<long>();
+
+        apprenticeship.ApproveWithoutReleasing(episode.EpisodeKey, employerAccountId, fundingAccountId);
+
+        episode.EarningsProfile!.IsApproved.Should().BeTrue();
+        episode.EmployerAccountId.Should().Be(employerAccountId);
+        episode.FundingEmployerAccountId.Should().Be(fundingAccountId);
+    }
+
+    [Test]
+    public void ThenApprovingWithoutReleasingQueuesNoApprenticeshipPayableEarningsUpdatedEvent()
+    {
+        var apprenticeship = _fixture.CreateLearning();
+        apprenticeship.Calculate(_mockSystemClock.Object, string.Empty);
+        var episode = apprenticeship.Episodes.Single();
+        apprenticeship.FlushEvents();
+
+        apprenticeship.ApproveWithoutReleasing(episode.EpisodeKey, _fixture.Create<long>(), _fixture.Create<long>());
+
+        apprenticeship.FlushEvents().OfType<ApprenticeshipPayableEarningsUpdatedEvent>().Should().BeEmpty();
+    }
 }

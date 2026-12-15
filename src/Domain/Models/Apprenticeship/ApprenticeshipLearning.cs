@@ -21,6 +21,9 @@ public class ApprenticeshipLearning : BaseLearning<ApprenticeshipLearningEntity,
     public override void Approve(Guid episodeKey, long employerAccountId, long fundingAccountId, Guid learnerKey, string learnerRef) =>
         GetEpisode(episodeKey).Approve(employerAccountId, fundingAccountId, learnerKey, learnerRef);
 
+    public void ApproveWithoutReleasing(Guid episodeKey, long employerAccountId, long fundingAccountId) =>
+        GetEpisode(episodeKey).ApproveWithoutReleasing(employerAccountId, fundingAccountId);
+
     public void ApplyFurtherApproval(Guid episodeKey, Guid learnerKey, string learnerRef) =>
         GetEpisode(episodeKey).ApplyFurtherApproval(learnerKey, learnerRef);
 
@@ -29,6 +32,13 @@ public class ApprenticeshipLearning : BaseLearning<ApprenticeshipLearningEntity,
 
     public void GenerateHiringGrant(Guid episodeKey, DateTime eligibleFromDate, ISystemClockService systemClock)
         => GetEpisode(episodeKey).GenerateHiringGrant(eligibleFromDate, systemClock);
+
+    public void CalculateHiringGrantOnly(Guid episodeKey, DateTime eligibleFromDate, ISystemClockService systemClock)
+    {
+        var episode = GetEpisode(episodeKey);
+        episode.CreateBlankEarningsProfile(isApproved: false);
+        episode.GenerateHiringGrant(eligibleFromDate, systemClock);
+    }
 
     public void SetEmployerType(Guid episodeKey, EmployerType employerType)
         => GetEpisode(episodeKey).SetEmployerType(employerType);
