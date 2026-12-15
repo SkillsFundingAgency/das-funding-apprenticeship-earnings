@@ -1,6 +1,7 @@
 using SFA.DAS.Payments.EarningEvents.Messages.External;
 using SFA.DAS.Payments.EarningEvents.Messages.External.Commands;
 using static SFA.DAS.Funding.ApprenticeshipEarnings.Types.EmployerTypeExtensions;
+using static SFA.DAS.Funding.ApprenticeshipEarnings.Types.LearningTypeExtensions;
 using EnglishAndMathsDomainModel = SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.EnglishAndMaths.EnglishAndMaths;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command;
@@ -46,7 +47,7 @@ public class ApprenticeshipCalculateGrowthAndSkillsPaymentsEventBuilder : IAppre
             {
                 LearningKey = learning.LearningKey,
                 CourseType = CourseType.Apprenticeship,
-                LearningType = LearningType.Apprenticeship,
+                LearningType = episode.LearningType.ToPaymentsLearningType(),
                 CourseCode = episode.TrainingCode.Trim(),
                 CourseReference = ApprenticeshipCourseReference,
                 AgeAtStartOfTraining = (byte)episode.AgeAtStartOfApprenticeship,

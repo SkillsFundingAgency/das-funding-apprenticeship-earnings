@@ -7,6 +7,8 @@ using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.UnitTests.TestHelpers;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using SFA.DAS.Payments.EarningEvents.Messages.External;
+using LearningType = SFA.DAS.Funding.ApprenticeshipEarnings.Types.LearningType;
+using PaymentsLearningType = SFA.DAS.Payments.EarningEvents.Messages.External.LearningType;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Domain.UnitTests.ApprenticeshipFunding;
 
@@ -37,7 +39,19 @@ public class WhenUpdatingFurtherApprovalNeeded
         @event.ULN.Should().Be(long.Parse(Uln));
         @event.LearningKey.Should().Be(learning.LearningKey);
         @event.CourseCode.Should().Be(TrainingCode);
-        @event.LearningType.Should().Be(LearningType.Apprenticeship);
+        @event.LearningType.Should().Be(PaymentsLearningType.Apprenticeship);
+        @event.CourseType.Should().Be(CourseType.Apprenticeship);
+    }
+
+    [Test]
+    public void AndItIsSetOnAFoundationApprenticeshipThenPaymentsAreWithheldForAFoundationApprenticeship()
+    {
+        var (learning, episode) = CreateLearningWithEpisode(FundingPlatform.DAS, LearningType.FoundationApprenticeship);
+
+        episode.UpdateFurtherApprovalNeeded(learning, true);
+
+        var @event = learning.FlushEvents().OfType<WithholdPaymentsForLearningEvent>().Single();
+        @event.LearningType.Should().Be(PaymentsLearningType.FoundationApprenticeship);
         @event.CourseType.Should().Be(CourseType.Apprenticeship);
     }
 
@@ -89,7 +103,7 @@ public class WhenUpdatingFurtherApprovalNeeded
         learning.FlushEvents().OfType<WithholdPaymentsForLearningEvent>().Should().BeEmpty();
     }
 
-    private (ApprenticeshipLearning, ApprenticeshipEpisode) CreateLearningWithEpisode(FundingPlatform fundingPlatform)
+    private (ApprenticeshipLearning, ApprenticeshipEpisode) CreateLearningWithEpisode(FundingPlatform fundingPlatform, LearningType learningType = LearningType.Apprenticeship)
     {
         var learning = _fixture.CreateLearning(fundingPlatform: fundingPlatform);
 
@@ -98,6 +112,7 @@ public class WhenUpdatingFurtherApprovalNeeded
         var entity = (ApprenticeshipLearningEntity)learning.GetModel();
         entity.Uln = Uln;
         entity.Episodes.Single().TrainingCode = TrainingCode.PadRight(50);
+        entity.Episodes.Single().LearningType = learningType;
 
         learning.FlushEvents();
         return (learning, learning.Episodes.Single());

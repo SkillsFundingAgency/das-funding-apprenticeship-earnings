@@ -55,7 +55,8 @@ public class LearningFactory : ILearningFactory
             PauseDate = request.PauseDate,
             Prices = episodePrices,
             PeriodsInLearning = periodsInLearning,
-            FundingPlatform = fundingPlatform
+            FundingPlatform = fundingPlatform,
+            LearningType = request.OnProgramme.LearningType
         };
 
         var model = new ApprenticeshipLearningEntity

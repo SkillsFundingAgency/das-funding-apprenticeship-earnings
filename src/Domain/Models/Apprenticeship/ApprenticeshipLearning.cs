@@ -96,7 +96,8 @@ public class ApprenticeshipLearning : BaseLearning<ApprenticeshipLearningEntity,
             AchievementDate = request.AchievementDate,
             PauseDate = request.PauseDate,
             Prices = episodePrices,
-            PeriodsInLearning = periods
+            PeriodsInLearning = periods,
+            LearningType = request.OnProgramme.LearningType
         };
 
         _entity.Episodes.Add(episodeEntity);
@@ -121,7 +122,8 @@ public class ApprenticeshipLearning : BaseLearning<ApprenticeshipLearningEntity,
             request.OnProgramme.FundingEmployerAccountId,
             request.OnProgramme.EmployerType,
             request.OnProgramme.TrainingCode,
-            request.OnProgramme.LegalEntityName);
+            request.OnProgramme.LegalEntityName,
+            request.OnProgramme.LearningType);
 
         episode.UpdateFundingBandMaximum(fundingBandMaximum);
         episode.UpdatePrices(request.Prices);

@@ -116,6 +116,10 @@ internal static class ModelBuilderExtensions
             .HasDefaultValue(Types.FundingPlatform.SLD);
 
         builder
+            .Property(p => p.LearningType)
+            .HasConversion<int>();
+
+        builder
             .HasMany(a => a.Prices)
             .WithOne()
             .HasForeignKey(x => x.EpisodeKey);
