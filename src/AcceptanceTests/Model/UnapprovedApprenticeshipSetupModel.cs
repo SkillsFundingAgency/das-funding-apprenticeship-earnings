@@ -12,6 +12,7 @@ public class UnapprovedApprenticeshipSetupModel
     public long? Ukprn { get; set; }
     public DateTime? CompletionDate { get; set; }
     public DateTime? AchievementDate { get; set; }
+    public LearningType? LearningType { get; set; }
 }
 
 public static class UnapprovedApprenticeshipSetupModelExtensions
@@ -51,7 +52,8 @@ public static class UnapprovedApprenticeshipSetupModelExtensions
                 FundingEmployerAccountId = null,
                 LegalEntityName = string.Empty,
                 EmployerType = EmployerType.Levy,
-                FundingBandMaximum = 27000
+                FundingBandMaximum = 27000,
+                LearningType = model.LearningType ?? LearningType.Apprenticeship
             },
             Prices =
             [

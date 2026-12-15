@@ -12,6 +12,6 @@ public class WithholdPaymentsForLearningEvent
     public long ULN { get; set; }
     public Guid LearningKey { get; set; }
     public string CourseCode { get; set; } = string.Empty;
-    public LearningType LearningType { get; set; }
+    public SFA.DAS.Payments.EarningEvents.Messages.External.LearningType LearningType { get; set; }
     public CourseType CourseType { get; set; }
 }

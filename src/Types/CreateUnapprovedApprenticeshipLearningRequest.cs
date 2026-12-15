@@ -1,4 +1,5 @@
 using SFA.DAS.Learning.Types;
+using System.Text.Json.Serialization;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 
@@ -37,6 +38,8 @@ public class DraftApprenticeshipOnProgramme
     public string LegalEntityName { get; set; }
     public EmployerType EmployerType { get; set; }
     public int? FundingBandMaximum { get; set; }
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public LearningType LearningType { get; set; }
 }
 
 public class ApprenticeshipPeriodInLearningItem

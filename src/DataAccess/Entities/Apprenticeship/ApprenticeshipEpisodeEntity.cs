@@ -20,6 +20,7 @@ public class ApprenticeshipEpisodeEntity : BaseEpisodeEntity
     public bool IsRemoved { get; set; }
     public Types.FundingPlatform FundingPlatform { get; set; } = Types.FundingPlatform.SLD;
     public bool FurtherApprovalNeeded { get; set; }
+    public Types.LearningType LearningType { get; set; } = Types.LearningType.Apprenticeship;
 
     /// <summary>
     /// True when earnings are calculated and paid via the Earn and Pay calculation (opted in).

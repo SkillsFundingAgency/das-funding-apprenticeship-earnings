@@ -169,6 +169,50 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
     }
 
+    [TestCase(Types.LearningType.Apprenticeship)]
+    [TestCase(Types.LearningType.FoundationApprenticeship)]
+    public async Task Then_The_Learning_Type_Is_Stored_On_A_New_Learning(Types.LearningType learningType)
+    {
+        var request = BuildRequest();
+        request.OnProgramme.LearningType = learningType;
+
+        var learning = await HandleNewLearning(request);
+
+        learning.GetEpisode(request.EpisodeKey).LearningType.Should().Be(learningType);
+    }
+
+    [Test]
+    public async Task Then_The_Learning_Type_Is_Stored_On_A_New_Episode_Of_An_Existing_Learning()
+    {
+        var existingRequest = BuildRequest();
+        var existingLearning = _learningFactory.CreateNewUnapprovedApprenticeship(existingRequest, 10000, Types.FundingPlatform.SLD);
+
+        var request = BuildRequest();
+        request.LearningKey = existingRequest.LearningKey;
+        request.EpisodeKey = Guid.NewGuid();
+        request.OnProgramme.LearningType = Types.LearningType.FoundationApprenticeship;
+
+        await Handle(request, existingLearning);
+
+        existingLearning.GetEpisode(existingRequest.EpisodeKey).LearningType.Should().Be(Types.LearningType.Apprenticeship);
+        existingLearning.GetEpisode(request.EpisodeKey).LearningType.Should().Be(Types.LearningType.FoundationApprenticeship);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Then_The_Learning_Type_Is_Updated_On_An_Existing_Episode(bool optedIn)
+    {
+        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = optedIn ? [12345678] : [];
+
+        var request = BuildRequest();
+        var existingLearning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, Types.FundingPlatform.SLD);
+        request.OnProgramme.LearningType = Types.LearningType.FoundationApprenticeship;
+
+        await Handle(request, existingLearning);
+
+        existingLearning.GetEpisode(request.EpisodeKey).LearningType.Should().Be(Types.LearningType.FoundationApprenticeship);
+    }
+
     [TestCase(false, true, TestName = "Then_New_Episode_Is_Stored_Without_Earnings_When_OptIn_Criteria_Not_Met(StartDate not opted in)")]
     [TestCase(true, false, TestName = "Then_New_Episode_Is_Stored_Without_Earnings_When_OptIn_Criteria_Not_Met(Provider not opted in)")]
     public async Task Then_New_Episode_Is_Stored_Without_Earnings_When_OptIn_Criteria_Not_Met(bool startDateOptedIn, bool providerOptedIn)

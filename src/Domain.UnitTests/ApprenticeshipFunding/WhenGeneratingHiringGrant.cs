@@ -35,6 +35,32 @@ public class WhenGeneratingHiringGrant
     }
 
     [Test]
+    public void Then_The_Second_Grant_Is_Due_On_Day_242_For_A_Foundation_Apprenticeship()
+    {
+        var (learning, episode) = CreateLearning(EmployerType.NonLevy, e => e.LearningType = LearningType.FoundationApprenticeship);
+
+        learning.GenerateHiringGrant(episode.EpisodeKey, EligibleFrom, _systemClock.Object);
+
+        GrantsOf(episode).Select(x => x.DueDate).Should().Equal(new DateTime(2026, 12, 29), new DateTime(2027, 5, 30));
+        GrantsOf(episode).Should().OnlyContain(x => x.Amount == 1000m);
+    }
+
+    [TestCase(240, 1)]
+    [TestCase(241, 2)]
+    public void Then_Only_Grants_Due_By_A_Withdrawal_Are_Earned_For_A_Foundation_Apprenticeship(int daysFromStart, int expectedGrants)
+    {
+        var (learning, episode) = CreateLearning(EmployerType.NonLevy, e =>
+        {
+            e.LearningType = LearningType.FoundationApprenticeship;
+            e.WithdrawalDate = StartDate.AddDays(daysFromStart);
+        });
+
+        learning.GenerateHiringGrant(episode.EpisodeKey, EligibleFrom, _systemClock.Object);
+
+        GrantsOf(episode).Should().HaveCount(expectedGrants);
+    }
+
+    [Test]
     public void Then_No_Grant_Rows_Are_Added_For_A_Levy_Episode()
     {
         var (learning, episode) = CreateLearning(EmployerType.Levy);

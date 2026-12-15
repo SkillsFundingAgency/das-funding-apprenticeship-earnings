@@ -14,10 +14,11 @@ public static class HiringGrantPayments
     private const int MinimumAge = 16;
     private const int MaximumAge = 24;
 
-    // Due on day 90 and day 365 in learning (start date + 89 days and + 364 days, moved on by any breaks)
-    private static readonly int[] MilestoneDaysAfterStart = [89, 364];
-
-    public static List<IncentivePayment> GenerateHiringGrantPayments(EmployerType employerType, int ageAtStartOfLearning, DateTime apprenticeshipStartDate, DateTime eligibleFromDate, DateTime? lastDayOfLearning, IReadOnlyCollection<ApprenticeshipPeriodInLearning> periodsInLearning)
+    /// <summary>
+    /// Due on day 90 and day 365 in learning (start date + 89 days and + 364 days), or on day 90 and day 242 (start date + 241 days)
+    /// for a foundation apprenticeship. Both are moved on by any breaks in learning.
+    /// </summary>
+    public static List<IncentivePayment> GenerateHiringGrantPayments(EmployerType employerType, LearningType learningType, int ageAtStartOfLearning, DateTime apprenticeshipStartDate, DateTime eligibleFromDate, DateTime? lastDayOfLearning, IReadOnlyCollection<ApprenticeshipPeriodInLearning> periodsInLearning)
     {
         if (employerType != EmployerType.NonLevy
             || apprenticeshipStartDate < eligibleFromDate
@@ -27,7 +28,9 @@ public static class HiringGrantPayments
             return [];
         }
 
-        return MilestoneDaysAfterStart
+        int[] milestoneDaysAfterStart = [LearningMilestone.FirstIncentiveDaysAfterStart, LearningMilestone.SecondIncentiveDaysAfterStart(learningType)];
+
+        return milestoneDaysAfterStart
             .Select(days => LearningMilestone.GetDateReached(apprenticeshipStartDate, days, lastDayOfLearning, periodsInLearning))
             .OfType<DateTime>()
             .Select(dueDate => new IncentivePayment

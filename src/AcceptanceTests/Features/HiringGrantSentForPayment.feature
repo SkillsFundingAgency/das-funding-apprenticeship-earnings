@@ -52,3 +52,22 @@ Scenario: A learner not paid by DAS with no hiring grant is still sent to paymen
 		| 99999999 | 2026-10-01 | 2028-09-30 | 12000      | 30  |
 	When a LearningApproved event is received for the apprenticeship
 	Then the payments event is sent to pv2 with no earnings
+
+Scenario: Hiring grant for a foundation apprenticeship is sent on day 90 and day 242 with the foundation apprenticeship learning type
+	Given an apprenticeship has been created as a draft with the following information
+		| Ukprn    | StartDate  | EndDate    | TotalPrice | Age | LearningType             |
+		| 12345678 | 2026-10-01 | 2027-09-30 | 12000      | 17  | FoundationApprenticeship |
+	And the employer is non-levy
+	When a LearningApproved event is received for the apprenticeship
+	Then the payments event sent to pv2 has both foundation apprenticeship hiring grant instalments
+	And the payments event sent to pv2 has a learning type of FoundationApprenticeship
+
+Scenario: Hiring grant for a foundation apprenticeship is sent with the foundation apprenticeship learning type when the provider is not opted in
+	Given an apprenticeship has been created as a draft with the following information
+		| Ukprn    | StartDate  | EndDate    | TotalPrice | Age | LearningType             |
+		| 99999999 | 2026-10-01 | 2027-09-30 | 12000      | 17  | FoundationApprenticeship |
+	And the employer is non-levy
+	When a LearningApproved event is received for the apprenticeship
+	Then the payments event sent to pv2 has both foundation apprenticeship hiring grant instalments
+	And the payments event sent to pv2 has no earnings other than the hiring grant
+	And the payments event sent to pv2 has a learning type of FoundationApprenticeship

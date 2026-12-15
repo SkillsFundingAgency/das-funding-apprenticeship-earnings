@@ -52,6 +52,32 @@ public class HiringGrantSentForPaymentStepDefinitions
         second.Single().Amount.Should().Be(1000);
     }
 
+    [Then("the payments event sent to pv2 has both foundation apprenticeship hiring grant instalments")]
+    public void ThenThePaymentsEventSentToPv2HasBothFoundationApprenticeshipHiringGrantInstalments()
+    {
+        var periods = GetPeriods(GetApprenticeshipPaymentsEvent());
+
+        var first = periods.Where(p => p.EarningType == EarningType.FirstEmployerHiringPayment).ToList();
+        var second = periods.Where(p => p.EarningType == EarningType.SecondEmployerHiringPayment).ToList();
+
+        // Day 90 (2026-12-29) and day 242 (2027-05-30)
+        first.Should().ContainSingle();
+        first.Single().AcademicYear.Should().Be(2627);
+        first.Single().DeliveryPeriod.Should().Be(5);
+        first.Single().Amount.Should().Be(1000);
+
+        second.Should().ContainSingle();
+        second.Single().AcademicYear.Should().Be(2627);
+        second.Single().DeliveryPeriod.Should().Be(10);
+        second.Single().Amount.Should().Be(1000);
+    }
+
+    [Then("the payments event sent to pv2 has a learning type of (.*)")]
+    public void ThenThePaymentsEventSentToPv2HasALearningTypeOf(SFA.DAS.Payments.EarningEvents.Messages.External.LearningType learningType)
+    {
+        GetApprenticeshipPaymentsEvent().Training.LearningType.Should().Be(learningType);
+    }
+
     [Then("the payments event sent to pv2 also has on-programme and incentive earnings")]
     public void ThenThePaymentsEventSentToPv2AlsoHasOnProgrammeAndIncentiveEarnings()
     {
