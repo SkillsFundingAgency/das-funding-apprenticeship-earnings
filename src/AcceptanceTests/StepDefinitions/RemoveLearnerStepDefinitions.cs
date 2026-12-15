@@ -27,10 +27,25 @@ public class RemoveLearnerStepDefinitions
         _testContext = testContext;
     }
 
+    [Given("the learner is removed")]
     [When("the learner is removed")]
     public async Task SendWithdrawalRequest()
     {
         await _testContext.TestInnerApi.Delete($"/learning/{_scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>().LearningKey}");
+    }
+
+    [When("the learner is reinstated")]
+    public async Task WhenTheLearnerIsReinstated()
+    {
+        var apprenticeship = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+
+        var updateOnProgrammeRequest = _scenarioContext.GetUpdateOnProgrammeRequestBuilder()
+            .WithExistingApprenticeshipData(apprenticeship)
+            .WithDataFromSetupModel(new UpdateOnProgrammeModel())
+            .Build(_testContext.FundingBandMaximumService.GetFundingBandMaximum());
+
+        // SLD may POST or PUT a reinstatement to the Outer API, but Earnings gets a PUT
+        await _testContext.TestInnerApi.Put($"/learning/{apprenticeship.LearningKey}/on-programme", updateOnProgrammeRequest);
     }
 
     [Then("the payments event is sent to pv2 with no earnings for the apprenticeship")]
