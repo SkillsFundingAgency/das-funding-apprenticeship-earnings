@@ -58,14 +58,6 @@ public class WhenRecordingPaymentsReconciliation
     }
 
     [Test]
-    public async Task ThenTheEarningsGeneratedDateIsDecodedFromTheEarningsId()
-    {
-        await Record(BuildPaymentsCommand());
-
-        _recorded.EarningsGeneratedDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(10));
-    }
-
-    [Test]
     public async Task ThenAmountsAreSummedPerYearPeriodEmployerAndEarningType()
     {
         // Arrange - the first two share a period and type, but are in different price periods

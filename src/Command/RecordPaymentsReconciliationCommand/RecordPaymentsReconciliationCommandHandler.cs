@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Repositories;
-using UUIDNext.Tools;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.Command.RecordPaymentsReconciliationCommand;
 
@@ -29,9 +28,6 @@ public class RecordPaymentsReconciliationCommandHandler(
             })
             .ToList();
 
-        // The same decoded value PV2 uses to decide which message is latest per (UKPRN, ULN, CourseCode).
-        UuidDecoder.TryDecodeTimestamp(command.PaymentsCommand.EarningsId, out var earningsGeneratedDate);
-
         // Written even when there are no earnings (e.g. a removal), so it supersedes the previous total.
         var message = new PaymentsReconciliationMessageEntity
         {
@@ -43,7 +39,6 @@ public class RecordPaymentsReconciliationCommandHandler(
             EarningsId = command.PaymentsCommand.EarningsId,
             CourseType = command.PaymentsCommand.Training.CourseType.ToString(),
             TotalAmount = periods.Sum(x => x.Amount),
-            EarningsGeneratedDate = earningsGeneratedDate,
             SentDate = command.SentDate,
             Periods = periods
         };

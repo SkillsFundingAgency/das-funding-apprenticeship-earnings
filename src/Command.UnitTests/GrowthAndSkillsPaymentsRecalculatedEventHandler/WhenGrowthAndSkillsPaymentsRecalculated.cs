@@ -15,11 +15,33 @@ public class WhenGrowthAndSkillsPaymentsRecalculated
     {
         // Arrange
         var sentDate = new DateTime(2026, 12, 14, 9, 30, 15, DateTimeKind.Utc);
-        var message = new GrowthAndSkillsPaymentsRecalculatedEvent
-        {
-            Command = new CalculateGrowthAndSkillsPayments { Training = new Training { LearningKey = Guid.NewGuid() } }
-        };
+        var message = BuildMessage();
 
+        // Act
+        var recorded = await Handle(message, sentDate);
+
+        // Assert
+        recorded.PaymentsCommand.Should().BeSameAs(message.Command);
+        recorded.SentDate.Should().Be(sentDate);
+    }
+
+    [Test]
+    public async Task ThenTheSentTimeKeepsItsMicroseconds()
+    {
+        var sentDate = new DateTime(2026, 12, 14, 9, 30, 15, DateTimeKind.Utc).AddTicks(1234560);
+
+        var recorded = await Handle(BuildMessage(), sentDate);
+
+        recorded.SentDate.Should().Be(sentDate);
+    }
+
+    private static GrowthAndSkillsPaymentsRecalculatedEvent BuildMessage() => new()
+    {
+        Command = new CalculateGrowthAndSkillsPayments { Training = new Training { LearningKey = Guid.NewGuid() } }
+    };
+
+    private static async Task<RecordPaymentsReconciliationCommand.RecordPaymentsReconciliationCommand> Handle(GrowthAndSkillsPaymentsRecalculatedEvent message, DateTime sentDate)
+    {
         var context = new Mock<IMessageHandlerContext>();
         context.Setup(x => x.MessageHeaders).Returns(new Dictionary<string, string>
         {
@@ -36,11 +58,8 @@ public class WhenGrowthAndSkillsPaymentsRecalculated
             commandHandler.Object,
             Mock.Of<ILogger<MessageHandlers.Handlers.GrowthAndSkillsPaymentsRecalculatedEventHandler>>());
 
-        // Act
         await sut.Handle(message, context.Object);
 
-        // Assert
-        recorded.PaymentsCommand.Should().BeSameAs(message.Command);
-        recorded.SentDate.Should().Be(sentDate);
+        return recorded;
     }
 }
