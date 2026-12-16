@@ -30,6 +30,8 @@ public class ApprenticeshipEarningsDataContext : DbContext
     public virtual DbSet<EnglishAndMathsEarningsProfileHistoryEntity> EnglishAndMathsEarningsProfileHistories { get; set; }
     public virtual DbSet<EnglishAndMathsPeriodInLearningEntity> MathsAndEnglishPeriodsInLearning { get; set; }
     public virtual DbSet<EnglishAndMathsAdditionalPaymentEntity> EnglishAndMathsAdditionalPayments { get; set; }
+    public virtual DbSet<PaymentsReconciliationMessageEntity> PaymentsReconciliationMessages { get; set; }
+    public virtual DbSet<PaymentsReconciliationPeriodEntity> PaymentsReconciliationPeriods { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,6 +65,10 @@ public class ApprenticeshipEarningsDataContext : DbContext
 
         //  Short Course History
         modelBuilder.Entity<ShortCourseEarningsProfileHistoryEntity>().HasKey(x => x.Key);
+
+        //  Payments Reconciliation
+        modelBuilder.Entity<PaymentsReconciliationMessageEntity>().Configure();
+        modelBuilder.Entity<PaymentsReconciliationPeriodEntity>().HasKey(x => x.Key);
 
         base.OnModelCreating(modelBuilder);
     }
@@ -213,6 +219,19 @@ internal static class ModelBuilderExtensions
             .HasMany(x => x.Instalments)
             .WithOne()
             .HasForeignKey(fk => fk.EarningsProfileId);
+
+        return builder;
+    }
+
+    public static EntityTypeBuilder<PaymentsReconciliationMessageEntity> Configure(this EntityTypeBuilder<PaymentsReconciliationMessageEntity> builder)
+    {
+        builder
+            .HasKey(x => x.Key);
+
+        builder
+            .HasMany(x => x.Periods)
+            .WithOne()
+            .HasForeignKey(fk => fk.MessageKey);
 
         return builder;
     }

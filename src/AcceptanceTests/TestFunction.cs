@@ -50,7 +50,8 @@ public class TestFunction : IDisposable
 
         var context = new TestableMessageHandlerContext
         {
-            CancellationToken = new CancellationToken()
+            CancellationToken = new CancellationToken(),
+            MessageHeaders = { [Headers.TimeSent] = DateTimeOffsetHelper.ToWireFormattedString(DateTimeOffset.UtcNow) }
         };
 
         // Call the correct generic method dynamically

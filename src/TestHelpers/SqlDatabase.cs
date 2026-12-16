@@ -99,6 +99,14 @@ public class SqlDatabase : IDisposable
             .ToListAsync();
     }
 
+    public async Task<List<PaymentsReconciliationMessageEntity>> GetPaymentsReconciliationMessages(Guid earningsId)
+    {
+        return await DbContext.PaymentsReconciliationMessages
+            .Include(x => x.Periods)
+            .Where(x => x.EarningsId == earningsId)
+            .ToListAsync();
+    }
+
     private void CreateTestDatabase()
     {
         Directory.CreateDirectory("C:\\temp");

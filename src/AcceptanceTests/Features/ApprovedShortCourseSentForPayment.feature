@@ -8,3 +8,4 @@ Scenario: Approved short course with both milestones & completion date
 		| 2021-01-01 | 2021-06-25      |       2000 | ThirtyPercentLearningComplete, LearningComplete | 2021-06-04     |
 	And a LearningApproved event is received for the short course
 	Then the payments event is sent to pv2 with the correct information
+	And the message sent to pv2 is recorded for reconciliation and matches the earnings history

@@ -336,6 +336,61 @@ public class WhenUpdateEnglishAndMathsCourses
     }
 
     [Test]
+    public void UpdateMathsAndEnglishCourses_WhenCourseAdded_ShouldIncludeInstalmentTypesInTheEvent()
+    {
+        // Arrange
+        var sut = CreateApprenticeship();
+        sut.FlushEvents();
+
+        // Act
+        sut.UpdateEnglishAndMathsCourses(new List<EnglishAndMaths>
+        {
+            CreateMathsAndEnglishCourse(new DateTime(2021, 2, 1), new DateTime(2021, 4, 30), 300, "M102")
+        }, _mockSystemClockService.Object);
+
+        // Assert
+        var course = sut.Episodes.First().EarningsProfile!.MathsAndEnglishCourses.Single();
+        course.Instalments.Should().NotBeEmpty();
+
+        var updatedEvent = sut.FlushEvents().OfType<Types.EarningsProfileForEnglishAndMathsUpdatedEvent>().Single();
+        updatedEvent.EnglishAndMaths.Instalments.Should().BeEquivalentTo(course.Instalments.Select(x => new
+        {
+            Type = x.Type.ToString(),
+            x.AcademicYear,
+            x.DeliveryPeriod,
+            x.Amount
+        }));
+    }
+
+    [Test]
+    public void UpdateMathsAndEnglishCourses_WhenCourseHasLearningSupport_ShouldIncludeItInTheEvent()
+    {
+        // Arrange
+        var sut = CreateApprenticeship();
+        sut.FlushEvents();
+        var march = new EnglishAndMathsAdditionalPayment(2021, 8, 150, new DateTime(2021, 3, 31), InstalmentTypes.LearningSupport);
+        var february = new EnglishAndMathsAdditionalPayment(2021, 7, 150, new DateTime(2021, 2, 28), InstalmentTypes.LearningSupport);
+
+        // Act
+        sut.UpdateEnglishAndMathsCourses(new List<EnglishAndMaths>
+        {
+            CreateMathsAndEnglishCourse(new DateTime(2021, 2, 1), new DateTime(2021, 4, 30), 300, "M102", [march, february])
+        }, _mockSystemClockService.Object);
+
+        // Assert
+        var updatedEvent = sut.FlushEvents().OfType<Types.EarningsProfileForEnglishAndMathsUpdatedEvent>().Single();
+        updatedEvent.EnglishAndMaths.AdditionalPayments.Should().BeEquivalentTo(new[] { february, march }.Select(x => new
+        {
+            x.GetEntity().Key,
+            x.AdditionalPaymentType,
+            x.DueDate,
+            x.AcademicYear,
+            x.DeliveryPeriod,
+            x.Amount
+        }), options => options.WithStrictOrdering());
+    }
+
+    [Test]
     public void UpdateMathsAndEnglishCourses_WhenCourseChanged_ShouldGenerateNewVersionForChangedCourseOnly()
     {
         // Arrange
@@ -497,7 +552,7 @@ public class WhenUpdateEnglishAndMathsCourses
         return sut;
     }
 
-    private EnglishAndMaths CreateMathsAndEnglishCourse(DateTime startDate, DateTime endDate, decimal amount, string courseCode)
+    private EnglishAndMaths CreateMathsAndEnglishCourse(DateTime startDate, DateTime endDate, decimal amount, string courseCode, List<EnglishAndMathsAdditionalPayment> additionalPayments = null)
     {
         var periodInLearning = PeriodInLearningHelper.Create(startDate, endDate, endDate);
 
@@ -511,6 +566,7 @@ public class WhenUpdateEnglishAndMathsCourses
             null,
             null,
             null,
-            [periodInLearning]);
+            [periodInLearning],
+            additionalPayments);
     }
 }
