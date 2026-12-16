@@ -22,21 +22,22 @@ internal static class ShortCourseEarningsProfileExtensions
         return archiveEarningsProfileEvent;
     }
 
-    private static List<Instalment> GetInstalments(this ShortCourseEarningsProfileEntity earningsProfile)
+    private static List<ShortCourseEarningsProfileInstalment> GetInstalments(this ShortCourseEarningsProfileEntity earningsProfile)
     {
         if (earningsProfile.Instalments == null || !earningsProfile.Instalments.Any())
         {
-            return new List<Instalment>();
+            return new List<ShortCourseEarningsProfileInstalment>();
         }
 
-        return earningsProfile.Instalments.Select(i => new Instalment
+        return earningsProfile.Instalments.Select(i => new ShortCourseEarningsProfileInstalment
         {
             Key = i.Key,
             AcademicYear = i.AcademicYear,
             DeliveryPeriod = i.DeliveryPeriod,
             Amount = i.Amount,
             EpisodePriceKey = earningsProfile.EpisodeKey,
-            Type = i.Type
+            Type = i.Type,
+            IsPayable = i.IsPayable
         }).OrderBy(x => x.AcademicYear).ThenBy(x => x.DeliveryPeriod).ToList();
     }
 }

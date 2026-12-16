@@ -352,6 +352,62 @@ internal class WhenCalculatingShortCourseOnProgram
         @event.LearnerRef.Should().Be(_learnerRef);
     }
 
+    [Test]
+    public void WhenRecalculatedAfterApproval_ThenTheUpdatedEventShowsWhichInstalmentsArePayable()
+    {
+        // Arrange
+        _episode.UpdateWithdrawalDate(null);
+        _episode.CalculateShortCourseOnProgram(calculationData: "initial", learnerKey: _learnerKey, learnerRef: _learnerRef);
+        _episode.Approve(_employerAccountId, _fundingAccountId, _learnerKey, _learnerRef);
+        _learning.FlushEvents();
+
+        // Act
+        _episode.UpdateMilestones(new List<Milestone> { Milestone.ThirtyPercentLearningComplete });
+        _episode.CalculateShortCourseOnProgram(calculationData: "recalc", learnerKey: _learnerKey, learnerRef: _learnerRef);
+
+        // Assert
+        var updatedEvent = _learning.FlushEvents().OfType<ShortCourseEarningsProfileUpdatedEvent>().Single();
+        updatedEvent.Instalments.Should().HaveCount(2);
+        updatedEvent.Instalments.Single(i => i.Type == nameof(ShortCourseInstalmentType.ThirtyPercentLearningComplete)).IsPayable.Should().BeTrue();
+        updatedEvent.Instalments.Single(i => i.Type == nameof(ShortCourseInstalmentType.LearningComplete)).IsPayable.Should().BeFalse();
+    }
+
+    [Test]
+    public void WhenApprovalMakesAnInstalmentPayable_ThenASingleUpdatedEventIsRaisedForTheSameVersion()
+    {
+        // Arrange
+        _episode.UpdateWithdrawalDate(null);
+        _episode.UpdateMilestones(new List<Milestone> { Milestone.ThirtyPercentLearningComplete });
+        _episode.CalculateShortCourseOnProgram(calculationData: "test-data", learnerKey: _learnerKey, learnerRef: _learnerRef);
+        var version = _episode.EarningsProfile.Version;
+
+        // Act
+        _episode.Approve(_employerAccountId, _fundingAccountId, _learnerKey, _learnerRef);
+
+        // Assert
+        _episode.EarningsProfile.Version.Should().Be(version);
+
+        var updatedEvent = _learning.FlushEvents().OfType<ShortCourseEarningsProfileUpdatedEvent>().Single();
+        updatedEvent.Version.Should().Be(version);
+        updatedEvent.Instalments.Single(i => i.Type == nameof(ShortCourseInstalmentType.ThirtyPercentLearningComplete)).IsPayable.Should().BeTrue();
+        updatedEvent.Instalments.Single(i => i.Type == nameof(ShortCourseInstalmentType.LearningComplete)).IsPayable.Should().BeFalse();
+    }
+
+    [Test]
+    public void WhenApprovalDoesNotChangePayability_ThenNoUpdatedEventIsRaised()
+    {
+        // Arrange
+        _episode.UpdateMilestones(new List<Milestone>());
+        _episode.CalculateShortCourseOnProgram(calculationData: "test-data", learnerKey: _learnerKey, learnerRef: _learnerRef);
+        _learning.FlushEvents();
+
+        // Act
+        _episode.Approve(_employerAccountId, _fundingAccountId, _learnerKey, _learnerRef);
+
+        // Assert
+        _learning.FlushEvents().OfType<ShortCourseEarningsProfileUpdatedEvent>().Should().BeEmpty();
+    }
+
     private CreateUnapprovedShortCourseLearningRequest BuildProviderBRequest()
     {
         var request = _fixture.Create<CreateUnapprovedShortCourseLearningRequest>();
