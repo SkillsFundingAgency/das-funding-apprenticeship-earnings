@@ -22,7 +22,7 @@ public static class EnglishAndMathsPayments
 
         GenerateMonthlyInstalments(context);
         ApplyEarlyCompletionAdjustment(context);
-        ApplyWithdrawalRules(context);
+        ApplyWithdrawalAndBreakInLearningRules(context);
         ApplyLastDayOfCourseRule(context);
 
         return context.Instalments;
@@ -119,20 +119,20 @@ public static class EnglishAndMathsPayments
                     EnglishAndMathsInstalmentType.Balancing));
     }
 
-    private static void ApplyWithdrawalRules(InstalmentCalculationContext context)
+    private static void ApplyWithdrawalAndBreakInLearningRules(InstalmentCalculationContext context)
     {
         var startDate = context.MathsAndEnglish.StartDate;
         var endDate = context.MathsAndEnglish.EndDate;
-        var withdrawalDate = context.MathsAndEnglish.WithdrawalDate;
+        var lastDayInLearning = context.MathsAndEnglish.WithdrawalDate ?? context.MathsAndEnglish.PauseDate;
 
-        // Remove all instalments if the withdrawal date is before the end of the qualifying period
-        if (withdrawalDate.HasValue && 
-            !LearnerQualifiesForEarnings(startDate, endDate, withdrawalDate.Value))
+        // Remove all instalments if the withdrawal / break in learning is before the end of the qualifying period
+        if (lastDayInLearning.HasValue &&
+            !LearnerQualifiesForEarnings(startDate, endDate, lastDayInLearning.Value))
             context.Instalments.Clear();
 
-        // Remove all instalments if the learner was not in learning on a census date before withdrawing
-        if (withdrawalDate.HasValue &&
-            withdrawalDate.Value < startDate.LastDayOfMonth())
+        // Remove all instalments if the learner was not in learning on a census date before withdrawing / starting a break in learning
+        if (lastDayInLearning.HasValue &&
+            lastDayInLearning.Value < startDate.LastDayOfMonth())
             context.Instalments.Clear();
     }
 
