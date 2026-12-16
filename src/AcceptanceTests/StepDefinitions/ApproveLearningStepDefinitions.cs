@@ -52,6 +52,7 @@ public class ApproveLearningStepDefinitions
     }
 
     [Given("the apprenticeship earnings profile is not yet approved")]
+    [Then("the apprenticeship earnings profile is not yet approved")]
     public async Task GivenTheApprenticeshipEarningsProfileIsNotYetApproved()
     {
         var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
