@@ -469,16 +469,21 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
     {
         ApproveWithoutReleasing(employerAccountId, fundingAccountId);
 
-        if (!string.IsNullOrWhiteSpace(learnerRef))
+        if (string.IsNullOrWhiteSpace(learnerRef)) return;
+
+        // For learners not on our calc and with no hiring grant, there is nothing to send, so short-circuit to avoid sending an empty payments event
+        if (FundingPlatform is not FundingPlatform.DAS && !HasHiringGrant) return;
+
+        AddEvent(new ApprenticeshipPayableEarningsUpdatedEvent
         {
-            AddEvent(new ApprenticeshipPayableEarningsUpdatedEvent
-            {
-                LearningKey = _entity.LearningKey,
-                LearnerKey = learnerKey,
-                LearnerRef = learnerRef
-            });
-        }
+            LearningKey = _entity.LearningKey,
+            LearnerKey = learnerKey,
+            LearnerRef = learnerRef
+        });
     }
+
+    private bool HasHiringGrant =>
+        _earningsProfile!.AdditionalPayments.Any(x => x.AdditionalPaymentType == InstalmentTypes.EmployerHiringGrant);
 
     public void SetEmployerType(EmployerType employerType)
     {

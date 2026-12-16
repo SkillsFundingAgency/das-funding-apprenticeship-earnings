@@ -46,9 +46,10 @@ Scenario: The hiring grant is sent for the receiving employer when funded by a l
 	When a LearningApproved event is received for the apprenticeship
 	Then the hiring grant in the payments event sent to pv2 is for the receiving employer, funded by the sending employer
 
-Scenario: A learner not paid by DAS with no hiring grant is still sent to payments, with no earnings
+Scenario: A learner not paid by DAS with no hiring grant is not sent to payments on approval
 	Given an apprenticeship has been created as a draft with the following information
 		| Ukprn    | StartDate  | EndDate    | TotalPrice | Age |
 		| 99999999 | 2026-10-01 | 2028-09-30 | 12000      | 30  |
 	When a LearningApproved event is received for the apprenticeship
-	Then the payments event is sent to pv2 with no earnings
+	Then no payments event is sent to pv2
+	And the apprenticeship earnings profile is marked as approved
