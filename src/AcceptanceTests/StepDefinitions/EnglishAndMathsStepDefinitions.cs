@@ -2,6 +2,7 @@
 using SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.Model;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateEnglishAndMathsCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateOnProgrammeCommand;
+using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.EnglishAndMaths;
 using SFA.DAS.Funding.ApprenticeshipEarnings.TestHelpers;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using TechTalk.SpecFlow.Assist;
@@ -50,6 +51,32 @@ public class EnglishAndMathsStepDefinitions
         foreach (var item in items)
         {
             item.LearningSupport = learningSupport;
+        }
+
+        var request = new UpdateEnglishAndMathsRequest { EnglishAndMaths = items };
+        await PutEnglishAndMaths(request);
+    }
+
+    [Given(@"the english and maths course is withdrawn on (.*)")]
+    [When(@"the english and maths course is withdrawn on (.*)")]
+    [When(@"the english and maths withdrawal date is updated to (.*)")]
+    public async Task WhenTheEnglishAndMathsCourseIsWithdrawnOn(DateTime withdrawalDate)
+    {
+        await UpdateWithdrawalDate(withdrawalDate);
+    }
+
+    [When(@"the english and maths withdrawal is removed")]
+    public async Task WhenTheEnglishAndMathsWithdrawalIsRemoved()
+    {
+        await UpdateWithdrawalDate(null);
+    }
+
+    private async Task UpdateWithdrawalDate(DateTime? withdrawalDate)
+    {
+        var items = _scenarioContext.Get<List<EnglishAndMathsItem>>("EnglishAndMathsItems");
+        foreach (var item in items)
+        {
+            item.WithdrawalDate = withdrawalDate;
         }
 
         var request = new UpdateEnglishAndMathsRequest { EnglishAndMaths = items };
@@ -156,6 +183,43 @@ public class EnglishAndMathsStepDefinitions
         var mathsAndEnglishInstalmentsInDb = updatedEntity.Episodes.First().EarningsProfile.EnglishAndMathsCourses.SelectMany(x => x.Instalments);
 
         mathsAndEnglishInstalmentsInDb.Should().BeEmpty();
+    }
+
+    [Then(@"english and maths learning support earnings are persisted as follows")]
+    public async Task ThenEnglishAndMathsLearningSupportEarningsArePersistedAsFollows(Table table)
+    {
+        var data = table.CreateSet<AdditionalPaymentDbExpectationModel>().ToList();
+
+        var learningSupportInDb = await GetEnglishAndMathsAdditionalPayments();
+
+        learningSupportInDb.Should().HaveCount(data.Count);
+
+        foreach (var expected in data)
+        {
+            learningSupportInDb.Should()
+                .Contain(x => x.Amount == expected.Amount
+                              && x.DueDate == expected.DueDate
+                              && x.AdditionalPaymentType == expected.Type);
+        }
+    }
+
+    [Then(@"no english and maths learning support earnings are persisted")]
+    public async Task ThenNoEnglishAndMathsLearningSupportEarningsArePersisted()
+    {
+        var learningSupportInDb = await GetEnglishAndMathsAdditionalPayments();
+
+        learningSupportInDb.Should().BeEmpty();
+    }
+
+    private async Task<List<EnglishAndMathsAdditionalPaymentEntity>> GetEnglishAndMathsAdditionalPayments()
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+
+        var updatedEntity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+
+        return updatedEntity!.Episodes.First().EarningsProfile.EnglishAndMathsCourses
+            .SelectMany(x => x.AdditionalPayments)
+            .ToList();
     }
 
     private UpdateEnglishAndMathsModel GetEnglishAndMathsUpdateModel(Table table)
