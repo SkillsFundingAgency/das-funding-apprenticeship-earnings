@@ -54,8 +54,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         if (learning != null && learning.HasEpisode(request.EpisodeKey))
         {
             // FLP-2287 option 3: a provider that has left the opt-in config keeps its current learners (those already stored here),
-            // so only a provider that is still listed can fail the opt-in check for an existing episode (FLP-2012 AC5).
-            // New learners and new episodes are still blocked below, as the provider is no longer opted in.
+            // so only opted in providers failing other opt out criteria (dates) fail to meet the criteria here, otherwise we assume it's an existing learner from a previously opted out provider (still on our earnings calc)
             if (IsProviderListed(request) && !IsOptedIntoEarnings(request))
             {
                 _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}", request.LearningKey);
