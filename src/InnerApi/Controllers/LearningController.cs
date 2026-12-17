@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Command.OptOutLearningCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.ReleaseEarningsCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.RemoveLearnerCommand;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.UpdateEnglishAndMathsCommand;
@@ -101,6 +102,30 @@ public class LearningController: ControllerBase
         }
 
         _logger.LogInformation("Successfully updated on-programme for apprenticeship {LearningKey}", learningKey);
+        return Ok();
+    }
+
+    /// <summary>
+    /// FLP-2287 spike: removes all earnings for a learning whose provider has opted out. Payments are told the earnings
+    /// have been removed and the learning is then hard deleted. Safe to repeat, as an unknown learning is ignored.
+    /// </summary>
+    [Route("{learningKey}/opt-out")]
+    [HttpPost]
+    public async Task<IActionResult> OptOutLearning(Guid learningKey, OptOutLearningRequest request)
+    {
+        _logger.LogInformation("Received request to opt out learning {LearningKey} for provider {Ukprn}", learningKey, request?.Ukprn);
+
+        try
+        {
+            await _commandDispatcher.Send(new OptOutLearningCommand(learningKey, request!));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error opting out learning {LearningKey}", learningKey);
+            return StatusCode(500);
+        }
+
+        _logger.LogInformation("Successfully opted out learning {LearningKey}", learningKey);
         return Ok();
     }
 

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Infrastructure.Queries;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Queries.GetFm36Data;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Queries.GetOptedOutProviders;
 
 namespace SFA.DAS.Funding.ApprenticeshipEarnings.InnerApi.Controllers
 {
@@ -8,6 +9,16 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.InnerApi.Controllers
     [Route("{ukprn}")]
     public class ProviderEarningsController(IQueryDispatcher queryDispatcher) : ControllerBase
     {
+        /// <summary>
+        /// Gets the ukprns of providers that have earnings stored but are no longer in the opt-in configuration (FLP-2287 spike).
+        /// </summary>
+        [HttpGet("/providers/opted-out")]
+        public async Task<IActionResult> GetOptedOutProviders()
+        {
+            var response = await queryDispatcher.Send<GetOptedOutProvidersRequest, GetOptedOutProvidersResponse>(new GetOptedOutProvidersRequest());
+            return Ok(response.Ukprns);
+        }
+
         /// <summary>
         /// Gets the fm36 earnings for the provider
         /// </summary>
