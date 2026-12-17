@@ -212,12 +212,12 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
 
         var episode = learning.GetEpisode(request.EpisodeKey);
         episode.UpdateEnglishAndMaths(BuildEnglishAndMathsCourses(request, calculate: true), _systemClock);
-        episode.AddAdditionalEarnings(GenerateLearningSupport(request.LearningSupport, calculate: true), InstalmentTypes.LearningSupport, _systemClock);
+        episode.AddAdditionalEarnings(GenerateLearningSupport(request.LearningSupport), InstalmentTypes.LearningSupport, _systemClock);
     }
 
     /// <summary>
-    /// Opted out: updates the learning and stores a blank earnings profile, with English and Maths and Learning Support
-    /// stored but no earnings calculated.
+    /// Opted out: updates the learning and stores a blank earnings profile, with English and Maths stored but no earnings
+    /// calculated and no Learning Support.
     /// </summary>
     private void UpdateWithoutCalculate(
         ApprenticeshipLearning learning,
@@ -229,7 +229,6 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         var episode = learning.GetEpisode(request.EpisodeKey);
         episode.UpdateWithoutCalculating(learning, _systemClock);
         episode.UpdateEnglishAndMaths(BuildEnglishAndMathsCourses(request, calculate: false), _systemClock);
-        episode.AddAdditionalEarnings(GenerateLearningSupport(request.LearningSupport, calculate: false), InstalmentTypes.LearningSupport, _systemClock);
     }
 
     private void UpdateLearningInformation(
@@ -244,12 +243,10 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
             _systemClock);
     }
 
-    private static List<AdditionalPayment> GenerateLearningSupport(IEnumerable<LearningSupportItem> learningSupport, bool calculate)
+    private static List<AdditionalPayment> GenerateLearningSupport(IEnumerable<LearningSupportItem> learningSupport)
     {
         return learningSupport
-            .SelectMany(x => calculate
-                ? LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate)
-                : LearningSupportPayments.GenerateLearningSupportPaymentsWithoutEarnings(x.StartDate, x.EndDate))
+            .SelectMany(x => LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate))
             .DistinctBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.DueDate })
             .ToList();
     }
@@ -260,10 +257,6 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
 
         foreach (var detail in request.EnglishAndMaths)
         {
-            var learningSupportPayments = GenerateLearningSupport(detail.LearningSupport, calculate)
-                .Select(p => new EnglishAndMathsAdditionalPayment(p.AcademicYear, p.DeliveryPeriod, p.Amount, p.DueDate, p.AdditionalPaymentType))
-                .ToList();
-
             var periodsInLearning = detail.PeriodsInLearning.Select(x => new PeriodInLearningItem
             {
                 StartDate = x.StartDate,
@@ -283,7 +276,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
                     detail.PauseDate,
                     detail.CombinedFundingAdjustmentPercentage,
                     periodsInLearning,
-                    learningSupportPayments)
+                    GenerateEnglishAndMathsLearningSupport(detail.LearningSupport))
                 : EnglishAndMathsDomainModel.CreateWithoutEarnings(
                     detail.StartDate,
                     detail.EndDate,
@@ -294,11 +287,17 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
                     detail.CompletionDate,
                     detail.PauseDate,
                     detail.CombinedFundingAdjustmentPercentage,
-                    periodsInLearning,
-                    learningSupportPayments));
+                    periodsInLearning));
         }
 
         return courses;
+    }
+
+    private static List<EnglishAndMathsAdditionalPayment> GenerateEnglishAndMathsLearningSupport(IEnumerable<LearningSupportItem> learningSupport)
+    {
+        return GenerateLearningSupport(learningSupport)
+            .Select(p => new EnglishAndMathsAdditionalPayment(p.AcademicYear, p.DeliveryPeriod, p.Amount, p.DueDate, p.AdditionalPaymentType))
+            .ToList();
     }
 }
 

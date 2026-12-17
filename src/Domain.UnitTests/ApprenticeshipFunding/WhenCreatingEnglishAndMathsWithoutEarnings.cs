@@ -1,6 +1,5 @@
 using FluentAssertions;
 using NUnit.Framework;
-using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Interfaces;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.EnglishAndMaths;
 using SFA.DAS.Funding.ApprenticeshipEarnings.TestHelpers;
@@ -16,16 +15,11 @@ public class WhenCreatingEnglishAndMathsWithoutEarnings
     private readonly DateTime _startDate = new(2024, 1, 1);
     private readonly DateTime _endDate = new(2024, 12, 31);
     private List<IPeriodInLearning> _periods = null!;
-    private List<EnglishAndMathsAdditionalPayment> _learningSupport = null!;
 
     [SetUp]
     public void SetUp()
     {
         _periods = [PeriodInLearningHelper.Create(_startDate, _endDate, _endDate)];
-        _learningSupport = LearningSupportPayments
-            .GenerateLearningSupportPaymentsWithoutEarnings(_startDate, _endDate)
-            .Select(p => new EnglishAndMathsAdditionalPayment(p.AcademicYear, p.DeliveryPeriod, p.Amount, p.DueDate, p.AdditionalPaymentType))
-            .ToList();
     }
 
     [Test]
@@ -38,7 +32,7 @@ public class WhenCreatingEnglishAndMathsWithoutEarnings
     }
 
     [Test]
-    public void Then_Course_Details_And_Learning_Support_Are_Stored()
+    public void Then_Course_Details_Are_Stored_Without_Learning_Support()
     {
         var course = CreateWithoutEarnings();
 
@@ -48,8 +42,7 @@ public class WhenCreatingEnglishAndMathsWithoutEarnings
         course.StartDate.Should().Be(_startDate);
         course.EndDate.Should().Be(_endDate);
         course.PeriodsInLearning.Should().HaveCount(1);
-        course.AdditionalPayments.Should().HaveCount(_learningSupport.Count);
-        course.AdditionalPayments.Should().OnlyContain(x => x.Amount == 0m);
+        course.AdditionalPayments.Should().BeEmpty();
     }
 
     [Test]
@@ -76,5 +69,5 @@ public class WhenCreatingEnglishAndMathsWithoutEarnings
     }
 
     private EnglishAndMaths CreateWithoutEarnings() =>
-        EnglishAndMaths.CreateWithoutEarnings(_startDate, _endDate, "English Level 2", "ENG2", 1200m, null, null, null, null, _periods, _learningSupport);
+        EnglishAndMaths.CreateWithoutEarnings(_startDate, _endDate, "English Level 2", "ENG2", 1200m, null, null, null, null, _periods);
 }

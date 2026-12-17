@@ -129,7 +129,7 @@ public class WhenLearningIsNotHeld
     }
 
     [Test]
-    public async Task ThenLearningSupportIsStoredWithoutEarnings()
+    public async Task ThenNoLearningSupportIsStored()
     {
         var command = BuildCommand();
         command.Request.LearningSupport = [new LearningSupportItem { StartDate = Start, EndDate = new DateTime(2027, 3, 31) }];
@@ -138,8 +138,7 @@ public class WhenLearningIsNotHeld
 
         StoredEpisode.EarningsProfile.ApprenticeshipAdditionalPayments
             .Where(x => x.AdditionalPaymentType == InstalmentTypes.LearningSupport)
-            .Should().NotBeEmpty()
-            .And.OnlyContain(x => x.Amount == 0m);
+            .Should().BeEmpty();
     }
 
     [Test]

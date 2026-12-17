@@ -118,7 +118,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
 
         var hadEarnings = _earningsProfile.Instalments.Any()
                           || _earningsProfile.AdditionalPayments.Any()
-                          || _earningsProfile.MathsAndEnglishCourses.Any()
+                          || _earningsProfile.MathsAndEnglishCourses.Any(c => c.Instalments.Any())
                           || _earningsProfile.OnProgramTotal != 0m
                           || _earningsProfile.CompletionPayment != 0m;
 

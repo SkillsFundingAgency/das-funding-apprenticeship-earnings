@@ -54,7 +54,7 @@ public class EnglishAndMaths : IDomainEntity<EnglishAndMathsEntity>
     }
 
     /// <summary>
-    /// Update (store only): creates the course with its details, periods in learning and additional payments, but without calculating instalments.
+    /// Update (store only): creates the course with its details and periods in learning, but without instalments or learning support.
     /// Call <see cref="Calculate"/> to generate the instalments.
     /// </summary>
     public static EnglishAndMaths CreateWithoutEarnings(
@@ -67,10 +67,9 @@ public class EnglishAndMaths : IDomainEntity<EnglishAndMathsEntity>
         DateTime? completionDate,
         DateTime? pauseDate,
         decimal? combinedFundingAdjustmentPercentage,
-        IEnumerable<IPeriodInLearning> periodsInLearning,
-        IEnumerable<EnglishAndMathsAdditionalPayment>? additionalPayments = null)
+        IEnumerable<IPeriodInLearning> periodsInLearning)
     {
-        return new EnglishAndMaths(startDate, endDate, course, learnAimRef, amount, withdrawalDate, completionDate, pauseDate, combinedFundingAdjustmentPercentage, periodsInLearning, additionalPayments, calculate: false);
+        return new EnglishAndMaths(startDate, endDate, course, learnAimRef, amount, withdrawalDate, completionDate, pauseDate, combinedFundingAdjustmentPercentage, periodsInLearning, additionalPayments: null, calculate: false);
     }
 
     private EnglishAndMaths(
