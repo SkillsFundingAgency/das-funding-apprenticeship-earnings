@@ -38,6 +38,28 @@ public class ApprenticeshipLearning : BaseLearning<ApprenticeshipLearningEntity,
         return episode;
     }
 
+    /// <summary>
+    /// FLP-2287 (option 2): sets the earnings cut-off for the episodes of providers that have opted out.
+    /// </summary>
+    public void SetEarningsCutOffs(IReadOnlyDictionary<long, DateTime> cutOffDatesByUkprn)
+    {
+        foreach (var episode in _episodes)
+        {
+            episode.EarningsCutOffDate = cutOffDatesByUkprn.TryGetValue(episode.UKPRN, out var cutOff) ? cutOff : null;
+        }
+    }
+
+    /// <summary>FLP-2287 (option 2): removes the earnings from the cut-off date onwards for every episode that has one.</summary>
+    public void ApplyEarningsCutOff(ISystemClockService systemClock)
+    {
+        foreach (var episode in _episodes)
+        {
+            episode.ApplyEarningsCutOff(this, systemClock);
+        }
+    }
+
+    public bool HasEarnings => _episodes.Any(x => x.HasEarnings);
+
     public void Remove(ISystemClockService systemClock)
     {
         this.GetCurrentEpisode(systemClock).Remove(this, systemClock);

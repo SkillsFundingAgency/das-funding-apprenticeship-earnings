@@ -17,6 +17,7 @@ public class ApprenticeshipEarningsDataContext : DbContext
 
     public virtual DbSet<ApprenticeshipLearningEntity> ApprenticeshipLearnings { get; set; }
     public virtual DbSet<ShortCourseLearningEntity> ShortCourseLearnings { get; set; }
+    public virtual DbSet<ProviderOptOutEntity> ProviderOptOuts { get; set; }
     public virtual DbSet<ApprenticeshipEpisodeEntity> ApprenticeshipEpisodes { get; set; }
     public virtual DbSet<ShortCourseEpisodeEntity> ShortCourseEpisodes { get; set; }
     public virtual DbSet<ApprenticeshipEpisodePriceEntity> EpisodePrices { get; set; }
@@ -54,6 +55,8 @@ public class ApprenticeshipEarningsDataContext : DbContext
         //  Apprenticeship History
         modelBuilder.Entity<ApprenticeshipEarningsProfileHistoryEntity>().HasKey(x => x.Key);
         modelBuilder.Entity<AdditionalPaymentHistoryEntity>().HasKey(x => x.Key);
+
+        modelBuilder.Entity<ProviderOptOutEntity>().HasKey(x => x.Ukprn);
 
         //  Short Course
         modelBuilder.Entity<ShortCourseLearningEntity>().Configure();

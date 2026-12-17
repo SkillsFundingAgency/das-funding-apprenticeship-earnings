@@ -12,4 +12,10 @@ public interface ILearningRepository
     Task<ApprenticeshipLearning?> GetApprenticeshipLearning(Guid key);
     Task Update(ShortCourseLearning learning);
     Task Update(ApprenticeshipLearning learning);
+
+    /// <summary>
+    /// Permanently deletes an apprenticeship learning, including its episodes, earnings and earnings history.
+    /// No domain events are published.
+    /// </summary>
+    Task HardDeleteApprenticeshipLearning(Guid key);
 }

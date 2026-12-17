@@ -79,6 +79,15 @@ public class EnglishAndMaths : IDomainEntity<EnglishAndMathsEntity>
         _additionalPayments = _entity.AdditionalPayments.Select(EnglishAndMathsAdditionalPayment.Get).ToList();
     }
 
+    /// <summary>FLP-2287 (option 2): removes instalments and additional payments for delivery periods from the cut-off date onwards.</summary>
+    public void RemoveFromCutOff(DateTime cutOffDate)
+    {
+        _entity.Instalments.RemoveAll(i => !EarningsCutOff.IsRetained(i.AcademicYear, i.DeliveryPeriod, cutOffDate));
+        _entity.AdditionalPayments.RemoveAll(p => !EarningsCutOff.IsRetained(p.AcademicYear, p.DeliveryPeriod, cutOffDate));
+        _instalments.RemoveAll(i => !EarningsCutOff.IsRetained(i.AcademicYear, i.DeliveryPeriod, cutOffDate));
+        _additionalPayments.RemoveAll(p => !EarningsCutOff.IsRetained(p.AcademicYear, p.DeliveryPeriod, cutOffDate));
+    }
+
     public EnglishAndMathsEntity GetEntity()
     {
         return _entity;

@@ -19,6 +19,12 @@ public class ApprenticeshipEarningsProfile : BaseEarningsProfile<ApprenticeshipE
     public IReadOnlyCollection<EnglishAndMathsDomainModel> MathsAndEnglishCourses => Entity.EnglishAndMathsCourses.Select(EnglishAndMathsDomainModel.Get).ToList().AsReadOnly();
     public EnglishAndMathsCourseChanges EnglishAndMathsCourseChanges { get; private set; } = new();
 
+    /// <summary>
+    /// FLP-2287 (option 2): when the provider has opted out, earnings for delivery periods from this date onwards are not kept.
+    /// Applied on every update so that recalculations do not bring them back.
+    /// </summary>
+    public DateTime? EarningsCutOffDate { get; set; }
+
     public ApprenticeshipEarningsProfile(decimal onProgramTotal,
         List<ApprenticeshipInstalment> instalments,
         List<AdditionalPayment> additionalPayments,
@@ -54,6 +60,14 @@ public class ApprenticeshipEarningsProfile : BaseEarningsProfile<ApprenticeshipE
     )
     {
         var versionChanged = forceNewVersion;
+
+        if (EarningsCutOffDate.HasValue)
+        {
+            var cutOff = EarningsCutOffDate.Value;
+            instalments = instalments?.Where(x => EarningsCutOff.IsRetained(x.AcademicYear, x.DeliveryPeriod, cutOff)).ToList();
+            additionalPayments = additionalPayments?.Where(x => EarningsCutOff.IsRetained(x.AcademicYear, x.DeliveryPeriod, cutOff)).ToList();
+            mathsAndEnglishCourses?.ForEach(x => x.RemoveFromCutOff(cutOff));
+        }
 
         if (onProgramTotal.HasValue && Entity.OnProgramTotal != onProgramTotal.Value)
         {
@@ -100,6 +114,39 @@ public class ApprenticeshipEarningsProfile : BaseEarningsProfile<ApprenticeshipE
             AddEvent(archiveEvent);
         }
     }
+
+    /// <summary>
+    /// FLP-2287 (option 2): removes the earnings from the cut-off date onwards, versioning the profile and each English and Maths course
+    /// that changes so that history is archived and payments are informed.
+    /// </summary>
+    public void ApplyEarningsCutOff(ISystemClockService systemClock)
+    {
+        if (!EarningsCutOffDate.HasValue) return;
+
+        var cutOff = EarningsCutOffDate.Value;
+
+        // Update applies the cut-off to the instalments and additional payments it is given
+        Update(systemClock, instalments: _instalments.ToList(), additionalPayments: AdditionalPayments.ToList());
+
+        // English and Maths courses are versioned individually
+        EnglishAndMathsCourseChanges = new EnglishAndMathsCourseChanges();
+        foreach (var course in (Entity.EnglishAndMathsCourses ?? []).Where(c => !c.IsRemoved))
+        {
+            var removed = course.Instalments.RemoveAll(i => !EarningsCutOff.IsRetained(i.AcademicYear, i.DeliveryPeriod, cutOff))
+                        + course.AdditionalPayments.RemoveAll(p => !EarningsCutOff.IsRetained(p.AcademicYear, p.DeliveryPeriod, cutOff));
+
+            if (removed == 0) continue;
+
+            OnEnglishAndMathsCourseChanged(course);
+            EnglishAndMathsCourseChanges.Changed.Add(course.Key);
+        }
+    }
+
+    /// <summary>True if any instalment or additional payment (including English and Maths) is left in the profile.</summary>
+    public bool HasEarnings =>
+        Entity.Instalments.Count > 0
+        || Entity.ApprenticeshipAdditionalPayments.Count > 0
+        || (Entity.EnglishAndMathsCourses ?? []).Any(c => !c.IsRemoved && (c.Instalments.Count > 0 || c.AdditionalPayments.Count > 0));
 
     /// <summary>
     /// Some payments are not calculated, but are instead added to the earnings profile via an external process.

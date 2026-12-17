@@ -70,6 +70,7 @@
     <Build Include="Tables\ApprenticeshipInstalment.sql" />
     <Build Include="Tables\ApprenticeshipAdditionalPayment.sql" />
     <Build Include="Tables\EnglishAndMaths.sql" />
+    <Build Include="Tables\ProviderOptOut.sql" />
     <Build Include="Tables\ApprenticeshipEarningsProfileHistory.sql" />
     <Build Include="Schemas\History.sql" />
     <Build Include="Tables\EnglishAndMathsInstalment.sql" />

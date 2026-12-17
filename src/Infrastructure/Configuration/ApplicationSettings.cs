@@ -27,6 +27,11 @@ public class ApprenticeshipOptInConfiguration
     public DateTime StartDate { get; set; }
     public List<long> EarningsOptedInProviders { get; set; } = [];
     public List<long> PaymentsOptedInProviders { get; set; } = [];
+
+    /// <summary>
+    /// FLP-2287 (option 2): day of the month from which an opt-out treats the current month's earnings as present rather than future.
+    /// </summary>
+    public int OptOutCutOffDay { get; set; } = 20;
 }
 
 [ExcludeFromCodeCoverage]
