@@ -231,9 +231,8 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
             l.GetEpisode(request.EpisodeKey).EarningsProfile!.AdditionalPayments.Count == 0)), Times.Once);
     }
 
-    [TestCase(false, true, TestName = "Then_Existing_Unapproved_Episode_Is_Removed_When_OptIn_Criteria_Not_Met(StartDate not opted in)")]
-    [TestCase(true, false, TestName = "Then_Existing_Unapproved_Episode_Is_Removed_When_OptIn_Criteria_Not_Met(Provider not opted in)")]
-    public async Task Then_Existing_Unapproved_Episode_Is_Removed_When_OptIn_Criteria_Not_Met(bool startDateOptedIn, bool providerOptedIn)
+    [Test]
+    public async Task Then_Existing_Unapproved_Episode_Is_Removed_When_StartDate_Not_Opted_In_For_A_Listed_Provider()
     {
         var request = BuildRequest();
         var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request);
@@ -244,8 +243,7 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
             .Setup(x => x.GetApprenticeshipLearning(request.LearningKey))
             .ReturnsAsync(existingLearning);
 
-        _apprenticeshipOptInConfiguration.StartDate = startDateOptedIn ? new DateTime(2020, 1, 1) : new DateTime(2030, 1, 1);
-        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = providerOptedIn ? [12345678] : [];
+        _apprenticeshipOptInConfiguration.StartDate = new DateTime(2030, 1, 1);
 
         var sut = BuildHandler();
 
@@ -253,6 +251,45 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
 
         _repository.Verify(x => x.Update(It.Is<ApprenticeshipLearning>(l =>
             l.GetEpisode(request.EpisodeKey).IsRemoved)), Times.Once);
+        _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
+    }
+
+    // FLP-2287 option 3: replaces the old "Provider not opted in" case of the removal test above, which expected the draft to be removed.
+    [Test]
+    public async Task Then_Existing_Episode_Continues_To_Be_Calculated_When_Provider_Has_Left_The_OptIn_Config()
+    {
+        var request = BuildRequest();
+        var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request);
+        var existingLearning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, Types.FundingPlatform.DAS);
+
+        _repository
+            .Setup(x => x.GetApprenticeshipLearning(request.LearningKey))
+            .ReturnsAsync(existingLearning);
+
+        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [];
+        _apprenticeshipOptInConfiguration.PaymentsOptedInProviders = [];
+
+        var sut = BuildHandler();
+
+        await sut.Handle(command, CancellationToken.None);
+
+        _repository.Verify(x => x.Update(It.Is<ApprenticeshipLearning>(l =>
+            !l.GetEpisode(request.EpisodeKey).IsRemoved &&
+            l.GetEpisode(request.EpisodeKey).FundingPlatform == Types.FundingPlatform.DAS &&
+            l.GetEpisode(request.EpisodeKey).EarningsProfile != null &&
+            l.GetEpisode(request.EpisodeKey).EarningsProfile!.Instalments.Count > 0)), Times.Once);
+    }
+
+    [Test]
+    public async Task Then_New_Learner_Is_Not_Added_When_Provider_Has_Left_The_OptIn_Config_Even_If_Others_Remain()
+    {
+        var request = BuildRequest();
+        var command = new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request);
+        _repository.Setup(x => x.GetApprenticeshipLearning(request.LearningKey)).ReturnsAsync((ApprenticeshipLearning?)null);
+        _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [99999999];
+
+        await BuildHandler().Handle(command, CancellationToken.None);
+
         _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
     }
 
