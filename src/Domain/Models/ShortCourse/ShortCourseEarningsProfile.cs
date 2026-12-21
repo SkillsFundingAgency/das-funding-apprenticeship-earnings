@@ -1,5 +1,6 @@
 ﻿using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.ShortCourse;
 using UUIDNext;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Calculations;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
@@ -35,6 +36,23 @@ public class ShortCourseEarningsProfile : BaseEarningsProfile<ShortCourseEarning
         _instalments = instalments;
 
         AddEvent(Entity.CreatedEarningsProfileUpdatedEvent(true));
+    }
+
+    public void Approve(MilestoneFlags milestones)
+    {
+        Approve();
+
+        var previousPayability = _instalments.Select(x => x.IsPayable).ToList();
+        ShortCoursePayments.SetPayability(_instalments, true, milestones);
+
+        if (_instalments.Select(x => x.IsPayable).SequenceEqual(previousPayability))
+        {
+            return;
+        }
+
+        // The version is unchanged, so history holds a second entry for it and the latest is the one sent to payments
+        PurgeEventsOfType<ShortCourseEarningsProfileUpdatedEvent>();
+        AddEvent(Entity.CreatedEarningsProfileUpdatedEvent());
     }
 
     public void Update(

@@ -9,6 +9,7 @@ using SFA.DAS.Payments.EarningEvents.Messages.External;
 using SFA.DAS.Payments.EarningEvents.Messages.External.Commands;
 using System;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using TechTalk.SpecFlow;
 using CourseType = SFA.DAS.Payments.EarningEvents.Messages.External.CourseType;
@@ -96,6 +97,25 @@ namespace SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.StepDefinitions
                 AssertPricePeriod(academicYear, pricePeriod.Periods, EarningType.Milestone1, episode, approvalsApprenticeshipId, employerAccountId, fundingAccountId, employerType);
                 AssertPricePeriod(academicYear, pricePeriod.Periods, EarningType.Completion, episode, approvalsApprenticeshipId, employerAccountId, fundingAccountId, employerType);
             }
+        }
+
+        [Then("the message sent to pv2 is recorded for reconciliation and matches the earnings history")]
+        public async Task ThenTheMessageIsRecordedForReconciliationAndMatchesTheEarningsHistory()
+        {
+            var sent = _testContext.MessageSession.ReceivedEvents<CalculateGrowthAndSkillsPayments>().Single();
+            var sentAmount = sent.Earnings.SelectMany(e => e.PricePeriods).SelectMany(p => p.Periods).Sum(p => p.Amount);
+
+            var recorded = (await _testContext.SqlDatabase.GetPaymentsReconciliationMessages(sent.EarningsId)).Single();
+            recorded.Uln.Should().Be(sent.Learner.ULN);
+            recorded.CourseCode.Should().Be(sent.Training.CourseCode);
+            recorded.SentDate.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+            recorded.TotalAmount.Should().BePositive().And.Be(sentAmount);
+            recorded.Periods.Sum(p => p.Amount).Should().Be(sentAmount);
+
+            var learning = await _testContext.SqlDatabase.GetShortCourseLearning(sent.Training.LearningKey);
+            var history = await _testContext.SqlDatabase.GetShortCourseHistory(learning.Episodes.Single().EarningsProfile.EarningsProfileId);
+            var latestHistory = JsonSerializer.Deserialize<ShortCourseEarningsProfileUpdatedEvent>(history.First(x => x.Version == sent.EarningsId).State)!;
+            latestHistory.Instalments.Where(i => i.IsPayable).Sum(i => i.Amount).Should().Be(sentAmount);
         }
 
         private void AssertPricePeriod(

@@ -95,9 +95,20 @@ internal static class ApprenticeshipEarningsProfileExtensions
             IsRemoved = englishAndMaths.IsRemoved,
             Instalments = englishAndMaths.Instalments.Select(i => new EnglishAndMathsInstalments
             {
+                Type = i.Type,
                 AcademicYear = i.AcademicYear,
                 DeliveryPeriod = i.DeliveryPeriod,
                 Amount = i.Amount
+            }).OrderBy(x => x.AcademicYear).ThenBy(x => x.DeliveryPeriod)
+                .ToList(),
+            AdditionalPayments = englishAndMaths.AdditionalPayments.Select(ap => new AdditionalPayment
+            {
+                Key = ap.Key,
+                AcademicYear = ap.AcademicYear,
+                DeliveryPeriod = ap.DeliveryPeriod,
+                Amount = ap.Amount,
+                AdditionalPaymentType = ap.AdditionalPaymentType,
+                DueDate = ap.DueDate
             }).OrderBy(x => x.AcademicYear).ThenBy(x => x.DeliveryPeriod)
                 .ToList()
         };
