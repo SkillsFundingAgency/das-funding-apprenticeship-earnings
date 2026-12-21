@@ -23,3 +23,11 @@ Scenario: Draft apprenticeship is enrolled when its start date is corrected from
 	And the apprenticeship is stored without earnings and flagged as not using earn and pay calc
 	When the draft apprenticeship is submitted again with its start date corrected from 2026-07-20 to 2026-08-05
 	Then the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS
+
+Scenario: Draft apprenticeship loses its earnings and is no longer paid by DAS when its start date is corrected from after to before the opt in start date
+	Given an apprenticeship has been created as a draft with the following information
+		| Ukprn    | StartDate  | EndDate    | TotalPrice |
+		| 12345678 | 2026-08-05 | 2028-07-31 | 12000      |
+	And the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS
+	When the draft apprenticeship is submitted again with its start date corrected from 2026-08-05 to 2026-07-20
+	Then the apprenticeship is stored without earnings and flagged as not using earn and pay calc

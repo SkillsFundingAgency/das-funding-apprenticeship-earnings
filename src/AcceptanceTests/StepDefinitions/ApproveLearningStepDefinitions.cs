@@ -94,6 +94,7 @@ public class ApproveLearningStepDefinitions
         await _testContext.TestInnerApi.Post("/learning", request);
     }
 
+    [Given("the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS")]
     [Then("the apprenticeship has earnings, is flagged as using earn and pay calc and is paid by DAS")]
     public async Task ThenTheApprenticeshipHasEarningsAndIsPaidByDas()
     {
