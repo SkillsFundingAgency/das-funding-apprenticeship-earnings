@@ -323,34 +323,68 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
     }
 
     [Test]
-    public async Task Then_Paid_Draft_Which_Was_Opted_Out_Keeps_Its_Funding_Platform_Once_Opted_In_Again()
+    public async Task Then_Paid_Draft_Stored_Opted_Out_Stays_Without_Earnings_And_Is_No_Longer_Paid_When_No_Longer_A_New_Learner()
     {
         var request = BuildRequest();
         var learning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, Types.FundingPlatform.DAS);
         learning.GetEpisode(request.EpisodeKey).CreateBlankEarningsProfile(isApproved: false);
         request.IsNewApprenticeshipLearner = false;
-        _apprenticeshipOptInConfiguration.PaymentsOptedInProviders = [];
+
+        await Handle(request, learning);
+
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
+        HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(episode).Should().BeTrue();
+    }
+
+    [TestCase(true, true, Types.FundingPlatform.SLD, Types.FundingPlatform.DAS)]
+    [TestCase(false, true, Types.FundingPlatform.DAS, Types.FundingPlatform.SLD)]
+    [TestCase(true, false, Types.FundingPlatform.DAS, Types.FundingPlatform.SLD)]
+    public async Task Then_Calculated_Drafts_Funding_Platform_Follows_The_Payments_Opt_In_And_Whether_The_Learner_Is_New(
+        bool optedIntoPayments, bool isNewLearner, Types.FundingPlatform originalFundingPlatform, Types.FundingPlatform expectedFundingPlatform)
+    {
+        var request = BuildRequest();
+        var learning = BuildCalculatedLearning(request, originalFundingPlatform, isApproved: false);
+        request.IsNewApprenticeshipLearner = isNewLearner;
+        if (!optedIntoPayments) _apprenticeshipOptInConfiguration.PaymentsOptedInProviders = [];
 
         await Handle(request, learning);
 
         var episode = learning.GetEpisode(request.EpisodeKey);
         episode.UsingEarnAndPayCalc.Should().BeTrue();
-        episode.FundingPlatform.Should().Be(Types.FundingPlatform.DAS);
+        episode.FundingPlatform.Should().Be(expectedFundingPlatform);
         HasEarnings(episode).Should().BeTrue();
     }
 
-    [Test]
-    public async Task Then_Calculated_But_Unpaid_Draft_Stays_Unpaid_When_Its_Provider_Opts_Into_Payments()
+    [TestCase(false, true, TestName = "Then_Paid_Draft_Is_No_Longer_Paid_When_OptIn_Criteria_Not_Met(StartDate not opted in)")]
+    [TestCase(true, false, TestName = "Then_Paid_Draft_Is_No_Longer_Paid_When_OptIn_Criteria_Not_Met(Provider not opted in)")]
+    public async Task Then_Paid_Draft_Is_No_Longer_Paid_When_OptIn_Criteria_Not_Met(bool startDateOptedIn, bool providerOptedIn)
     {
         var request = BuildRequest();
-        var learning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, Types.FundingPlatform.SLD);
-        learning.Calculate(_systemClock.Object, "{}", request.EpisodeKey, initialGenerationIsApproved: false);
+        var learning = BuildCalculatedLearning(request, Types.FundingPlatform.DAS, isApproved: false);
+        if (!startDateOptedIn) _apprenticeshipOptInConfiguration.StartDate = request.PeriodsInLearning.Single().StartDate.AddDays(1);
+        if (!providerOptedIn) _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [];
 
         await Handle(request, learning);
 
         var episode = learning.GetEpisode(request.EpisodeKey);
-        episode.UsingEarnAndPayCalc.Should().BeTrue();
+        episode.UsingEarnAndPayCalc.Should().BeFalse();
         episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
+        HasNoEarningsOrLearningSupportButStoredEnglishAndMaths(episode).Should().BeTrue();
+    }
+
+    [TestCase(true, Types.FundingPlatform.SLD)]
+    [TestCase(false, Types.FundingPlatform.DAS)]
+    public async Task Then_Approved_Learner_Keeps_Their_Funding_Platform(bool optedIntoPayments, Types.FundingPlatform fundingPlatform)
+    {
+        var request = BuildRequest();
+        var learning = BuildCalculatedLearning(request, fundingPlatform, isApproved: true);
+        if (!optedIntoPayments) _apprenticeshipOptInConfiguration.PaymentsOptedInProviders = [];
+
+        await Handle(request, learning);
+
+        learning.GetEpisode(request.EpisodeKey).FundingPlatform.Should().Be(fundingPlatform);
     }
 
     [Test]
@@ -365,6 +399,13 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         var episode = learning.GetEpisode(request.EpisodeKey);
         episode.UsingEarnAndPayCalc.Should().BeFalse();
         episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
+    }
+
+    private ApprenticeshipLearning BuildCalculatedLearning(CreateUnapprovedApprenticeshipLearningRequest request, Types.FundingPlatform fundingPlatform, bool isApproved)
+    {
+        var learning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, fundingPlatform);
+        learning.Calculate(_systemClock.Object, "{}", request.EpisodeKey, initialGenerationIsApproved: isApproved);
+        return learning;
     }
 
     private ApprenticeshipLearning BuildLearningStoredOptedOut(CreateUnapprovedApprenticeshipLearningRequest request)

@@ -78,29 +78,24 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
     {
         var episode = learning.GetEpisode(request.EpisodeKey);
 
-        if (!IsOptedIntoEarnings(request) || IsOnlyStoredAndNoLongerNew(learning, episode, request))
+        UpdateFundingPlatformIfUnapproved(episode, request);
+
+        if (ShouldCalculateEarnings(learning, episode, request))
         {
-            if (episode.IsApproved)
-            {
-                _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, episode is approved so it is left unchanged", request.LearningKey);
-                return false;
-            }
+            if (!episode.IsApproved) episode.UseEarnAndPayCalc();
 
-            _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, updating the episode without earnings", request.LearningKey);
-
-            UpdateWithoutCalculate(learning, request, fundingBandMaximum);
+            UpdateAndCalculate(learning, request, fundingBandMaximum);
+        }
+        else if (episode.IsApproved)
+        {
+            _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, episode is approved so it is left unchanged", request.LearningKey);
+            return false;
         }
         else
         {
-            if (IsDraftWithoutEarnings(episode))
-            {
-                var fundingPlatform = GetFundingPlatformOnOptIn(learning, episode, request);
+            _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}, updating the episode without earnings", request.LearningKey);
 
-                episode.UseEarnAndPayCalc();
-                episode.SetFundingPlatform(fundingPlatform);
-            }
-
-            UpdateAndCalculate(learning, request, fundingBandMaximum);
+            UpdateWithoutCalculate(learning, request, fundingBandMaximum);
         }
 
         await _learningRepository.Update(learning);
@@ -153,34 +148,32 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         await _learningRepository.Add(newLearning);
     }
 
-    private static bool IsDraftWithoutEarnings(ApprenticeshipEpisode episode)
-    {
-        return !episode.IsApproved && !episode.UsingEarnAndPayCalc;
-    }
-
-    private static bool IsOnlyEpisodeAndOnlyStored(ApprenticeshipLearning learning, ApprenticeshipEpisode episode)
-    {
-        return IsDraftWithoutEarnings(episode) && episode.FundingPlatform == FundingPlatform.SLD && learning.Episodes.Count == 1;
-    }
-
     /// <summary>
-    /// A learner is only opted in the first time if they are a new apprenticeship learner.
+    /// A learner must be new to be opted in for the first time. Once opted in, they stay in while they meet the opt-in criteria.
     /// </summary>
-    private static bool IsOnlyStoredAndNoLongerNew(ApprenticeshipLearning learning, ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
+    private bool ShouldCalculateEarnings(ApprenticeshipLearning learning, ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
     {
-        return IsOnlyEpisodeAndOnlyStored(learning, episode) && !request.IsNewApprenticeshipLearner;
+        if (!IsOptedIntoEarnings(request)) return false;
+
+        var isFirstOptIn = episode is { IsApproved: false, UsingEarnAndPayCalc: false } && learning.Episodes.Count == 1;
+
+        return !isFirstOptIn || request.IsNewApprenticeshipLearner;
     }
 
-    private FundingPlatform GetFundingPlatformOnOptIn(ApprenticeshipLearning learning, ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
+    private void UpdateFundingPlatformIfUnapproved(ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
     {
-        return IsOnlyEpisodeAndOnlyStored(learning, episode)
-            ? GetFundingPlatform(request)
-            : episode.FundingPlatform;
+        if (episode.IsApproved) return;
+
+        episode.SetFundingPlatform(GetFundingPlatform(request));
     }
 
     private FundingPlatform GetFundingPlatform(CreateUnapprovedApprenticeshipLearningRequest request)
     {
-        return IsOptedIntoPayments(request) ? FundingPlatform.DAS : FundingPlatform.SLD;
+        var isPaidByDas = request.IsNewApprenticeshipLearner
+            && IsOptedIntoEarnings(request)
+            && IsOptedIntoPayments(request);
+
+        return isPaidByDas ? FundingPlatform.DAS : FundingPlatform.SLD;
     }
 
     private bool IsOptedIntoEarnings(CreateUnapprovedApprenticeshipLearningRequest request)
