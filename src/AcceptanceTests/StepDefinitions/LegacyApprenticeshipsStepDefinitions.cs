@@ -72,7 +72,7 @@ public class LegacyApprenticeshipsStepDefinitions
         await _testContext.TestFunction!.PublishEvent(repeated);
     }
 
-    [When("an on-programme update changes the legacy apprenticeship's price to (.*)")]
+    [When("an on-programme update with learning support changes the legacy apprenticeship's price to (.*)")]
     public async Task WhenAnOnProgrammeUpdateChangesThePrice(decimal price)
     {
         _event.Prices.Single().TotalPrice = price;
@@ -88,6 +88,7 @@ public class LegacyApprenticeshipsStepDefinitions
             [
                 new PeriodInLearningItem { StartDate = _event.Prices.Single().StartDate, OriginalExpectedEndDate = _event.Prices.Single().EndDate }
             ],
+            LearningSupport = [new LearningSupportItem { StartDate = _event.Prices.Single().StartDate, EndDate = _event.Prices.Single().EndDate }],
             Care = new Care()
         });
     }
@@ -127,7 +128,7 @@ public class LegacyApprenticeshipsStepDefinitions
         course.LearnAimRef.Trim().Should().Be("60269533");
         course.Amount.Should().Be(724);
         course.Instalments.Should().BeEmpty();
-        course.AdditionalPayments.Should().NotBeEmpty().And.OnlyContain(x => x.Amount == 0);
+        course.AdditionalPayments.Should().BeEmpty();
     }
 
     [Then("the legacy apprenticeship is stored as approved without earnings")]

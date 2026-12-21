@@ -4,6 +4,8 @@ using AutoFixture;
 using FluentAssertions;
 using Moq;
 using NUnit.Framework;
+using SFA.DAS.Funding.ApprenticeshipEarnings.DataAccess.Entities.Apprenticeship;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Services;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.UnitTests.TestHelpers;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
@@ -65,7 +67,7 @@ public class WhenApprovingApprenticeship
     [Test]
     public void ThenApprenticeshipPayableEarningsUpdatedEventIsQueuedWhenLearnerRefIsPresent()
     {
-        var apprenticeship = _fixture.CreateLearning();
+        var apprenticeship = _fixture.CreateLearning(fundingPlatform: FundingPlatform.DAS);
         apprenticeship.Calculate(_mockSystemClock.Object, string.Empty);
         var episode = apprenticeship.Episodes.Single();
         apprenticeship.FlushEvents();
@@ -108,6 +110,63 @@ public class WhenApprovingApprenticeship
 
         var events = apprenticeship.FlushEvents();
         events.OfType<ApprenticeshipPayableEarningsUpdatedEvent>().Should().BeEmpty();
+    }
+
+    [Test]
+    public void ThenApprenticeshipPayableEarningsUpdatedEventIsNotQueuedWhenNotOptedInToPaymentsAndThereIsNoHiringGrant()
+    {
+        var apprenticeship = _fixture.CreateLearning(fundingPlatform: FundingPlatform.SLD);
+        apprenticeship.Calculate(_mockSystemClock.Object, string.Empty, initialGenerationIsApproved: false);
+        var episode = apprenticeship.Episodes.Single();
+        episode.EarningsProfile!.AdditionalPayments.Should().NotContain(x => x.AdditionalPaymentType == InstalmentTypes.EmployerHiringGrant);
+        apprenticeship.FlushEvents();
+
+        apprenticeship.Approve(
+            episode.EpisodeKey,
+            _fixture.Create<long>(),
+            _fixture.Create<long>(),
+            _fixture.Create<Guid>(),
+            _fixture.Create<string>());
+
+        apprenticeship.FlushEvents().OfType<ApprenticeshipPayableEarningsUpdatedEvent>().Should().BeEmpty();
+        episode.EarningsProfile!.IsApproved.Should().BeTrue();
+    }
+
+    [Test]
+    public void ThenApprenticeshipPayableEarningsUpdatedEventIsQueuedWhenNotOptedInToPaymentsAndThereIsAHiringGrant()
+    {
+        var startDate = new DateTime(2026, 10, 1);
+        var episodeKey = Guid.NewGuid();
+        var apprenticeship = ApprenticeshipLearning.Get(new ApprenticeshipLearningEntity
+        {
+            LearningKey = Guid.NewGuid(),
+            DateOfBirth = new DateTime(2008, 1, 1),
+            Episodes =
+            [
+                new ApprenticeshipEpisodeEntity
+                {
+                    Key = episodeKey,
+                    EmployerType = EmployerType.NonLevy,
+                    FundingPlatform = FundingPlatform.SLD,
+                    FundingBandMaximum = 15000,
+                    Prices = [new ApprenticeshipEpisodePriceEntity { Key = Guid.NewGuid(), EpisodeKey = episodeKey, StartDate = startDate, EndDate = new DateTime(2028, 9, 30), AgreedPrice = 12000 }],
+                    PeriodsInLearning = [new ApprenticeshipPeriodInLearningEntity { Key = Guid.NewGuid(), EpisodeKey = episodeKey, StartDate = startDate, OriginalExpectedEndDate = new DateTime(2028, 9, 30) }]
+                }
+            ]
+        });
+        apprenticeship.CalculateHiringGrantOnly(episodeKey, startDate, _mockSystemClock.Object);
+        var episode = apprenticeship.Episodes.Single();
+        episode.EarningsProfile!.AdditionalPayments.Should().Contain(x => x.AdditionalPaymentType == InstalmentTypes.EmployerHiringGrant);
+        apprenticeship.FlushEvents();
+
+        apprenticeship.Approve(
+            episode.EpisodeKey,
+            _fixture.Create<long>(),
+            _fixture.Create<long>(),
+            _fixture.Create<Guid>(),
+            _fixture.Create<string>());
+
+        apprenticeship.FlushEvents().OfType<ApprenticeshipPayableEarningsUpdatedEvent>().Should().ContainSingle();
     }
 
     [Test]

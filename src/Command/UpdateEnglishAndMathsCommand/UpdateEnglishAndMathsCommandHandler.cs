@@ -75,21 +75,22 @@ public class UpdateEnglishAndMathsCommandHandler : ICommandHandler<UpdateEnglish
         var courses = new List<EnglishAndMaths>();
         foreach (var detail in command.EnglishAndMathsDetails)
         {
-            var learningSupportPayments = detail.LearningSupport
-                .SelectMany(x => calculate
-                    ? LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate)
-                    : LearningSupportPayments.GenerateLearningSupportPaymentsWithoutEarnings(x.StartDate, x.EndDate))
-                .DistinctBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.DueDate })
-                .Select(p => new EnglishAndMathsAdditionalPayment(p.AcademicYear, p.DeliveryPeriod, p.Amount, p.DueDate, p.AdditionalPaymentType))
-                .ToList();
-
             var course = calculate
-                ? new EnglishAndMaths(detail.StartDate, detail.EndDate, detail.Course, detail.LearnAimRef, detail.Amount, detail.WithdrawalDate, detail.CompletionDate, detail.PauseDate, detail.CombinedFundingAdjustmentPercentage, detail.PeriodsInLearning, learningSupportPayments)
-                : EnglishAndMaths.CreateWithoutEarnings(detail.StartDate, detail.EndDate, detail.Course, detail.LearnAimRef, detail.Amount, detail.WithdrawalDate, detail.CompletionDate, detail.PauseDate, detail.CombinedFundingAdjustmentPercentage, detail.PeriodsInLearning, learningSupportPayments);
+                ? new EnglishAndMaths(detail.StartDate, detail.EndDate, detail.Course, detail.LearnAimRef, detail.Amount, detail.WithdrawalDate, detail.CompletionDate, detail.PauseDate, detail.CombinedFundingAdjustmentPercentage, detail.PeriodsInLearning, GenerateLearningSupport(detail.LearningSupport))
+                : EnglishAndMaths.CreateWithoutEarnings(detail.StartDate, detail.EndDate, detail.Course, detail.LearnAimRef, detail.Amount, detail.WithdrawalDate, detail.CompletionDate, detail.PauseDate, detail.CombinedFundingAdjustmentPercentage, detail.PeriodsInLearning);
             courses.Add(course);
         }
 
         _logger.LogInformation("{CourseCount} English and Maths courses built for apprenticeship {LearningKey}", courses.Count, command.LearningKey);
         return courses;
+    }
+
+    private static List<EnglishAndMathsAdditionalPayment> GenerateLearningSupport(IEnumerable<Types.LearningSupportItem> learningSupport)
+    {
+        return learningSupport
+            .SelectMany(x => LearningSupportPayments.GenerateLearningSupportPayments(x.StartDate, x.EndDate))
+            .DistinctBy(x => new { x.AcademicYear, x.DeliveryPeriod, x.DueDate })
+            .Select(p => new EnglishAndMathsAdditionalPayment(p.AcademicYear, p.DeliveryPeriod, p.Amount, p.DueDate, p.AdditionalPaymentType))
+            .ToList();
     }
 }
