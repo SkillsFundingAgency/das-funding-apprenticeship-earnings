@@ -1,5 +1,6 @@
 using SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.Model;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using SFA.DAS.Payments.EarningEvents.Messages.External;
 using SFA.DAS.Payments.EarningEvents.Messages.External.Commands;
@@ -117,6 +118,53 @@ public class HiringGrantSentForPaymentStepDefinitions
 
         grants.Should().HaveCount(2);
         grants.Should().OnlyContain(p => p.Employer.AccountId == receivingEmployerAccountId && p.Employer.FundingAccountId == sendingEmployerAccountId);
+    }
+
+    [Then("the payments event sent to pv2 for the current earnings has the following hiring grant instalments")]
+    public async Task ThenThePaymentsEventSentToPv2ForTheCurrentEarningsHasTheFollowingHiringGrantInstalments(Table table)
+    {
+        var paymentsEvent = GetApprenticeshipPaymentsEvent();
+
+        // The latest send must be for the earnings as they stand after the change, not those sent on approval
+        paymentsEvent.EarningsId.Should().Be(await GetCurrentEarningsProfileVersion());
+
+        var expected = table.Rows
+            .Select(row => (
+                EarningType: Enum.Parse<EarningType>(row["EarningType"]),
+                AcademicYear: short.Parse(row["AcademicYear"]),
+                DeliveryPeriod: byte.Parse(row["DeliveryPeriod"]),
+                Amount: decimal.Parse(row["Amount"])))
+            .ToList();
+
+        var grants = GetPeriods(paymentsEvent)
+            .Where(p => p.EarningType is EarningType.FirstEmployerHiringPayment or EarningType.SecondEmployerHiringPayment)
+            .Select(p => (p.EarningType, p.AcademicYear, p.DeliveryPeriod, p.Amount))
+            .ToList();
+
+        grants.Should().BeEquivalentTo(expected);
+    }
+
+    [Then("the earnings sent to payments on approval are still current")]
+    public async Task ThenTheEarningsSentToPaymentsOnApprovalAreStillCurrent()
+    {
+        var learningKey = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>().LearningKey;
+
+        var paymentsEvents = _testContext.MessageSession.ReceivedEvents<CalculateGrowthAndSkillsPayments>()
+            .Where(x => x.Training.CourseType == CourseType.Apprenticeship && x.Training.LearningKey == learningKey)
+            .ToList();
+
+        // No new earnings profile version means there is nothing new for payments to be told about
+        paymentsEvents.Should().ContainSingle("payments should only have been sent earnings on approval");
+        paymentsEvents.Single().EarningsId.Should().Be(await GetCurrentEarningsProfileVersion());
+    }
+
+    private async Task<Guid> GetCurrentEarningsProfileVersion()
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var dbEntity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+        var episode = ApprenticeshipLearning.Get(dbEntity!).GetEpisode(request.EpisodeKey);
+
+        return episode.EarningsProfile!.Version;
     }
 
     private CalculateGrowthAndSkillsPayments GetApprenticeshipPaymentsEvent()
