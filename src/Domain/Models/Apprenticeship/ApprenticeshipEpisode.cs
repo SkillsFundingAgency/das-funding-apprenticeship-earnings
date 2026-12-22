@@ -25,6 +25,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
     public Types.FundingPlatform FundingPlatform => _entity.FundingPlatform;
     public bool FurtherApprovalNeeded => _entity.FurtherApprovalNeeded;
     public bool UsingEarnAndPayCalc => _entity.UsingEarnAndPayCalc;
+    public Types.LearningType LearningType => _entity.LearningType;
 
     public IReadOnlyCollection<ApprenticeshipPrice> Prices => new ReadOnlyCollection<ApprenticeshipPrice>(_prices);
     public IReadOnlyCollection<ApprenticeshipPeriodInLearning> EpisodePeriodsInLearning => new ReadOnlyCollection<ApprenticeshipPeriodInLearning>(_periodsInLearning);
@@ -209,7 +210,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
         CalculateOnProgramme(learning, systemClock, calculationData);
     }
 
-    public void UpdateStaticLearningDetails(long ukprn, long employerAccountId, long? fundingEmployerAccountId, EmployerType employerType, string trainingCode, string legalEntityName)
+    public void UpdateStaticLearningDetails(long ukprn, long employerAccountId, long? fundingEmployerAccountId, EmployerType employerType, string trainingCode, string legalEntityName, Types.LearningType learningType)
     {
         _entity.Ukprn = ukprn;
         _entity.EmployerAccountId = employerAccountId;
@@ -217,6 +218,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
         _entity.EmployerType = employerType;
         _entity.TrainingCode = trainingCode;
         _entity.LegalEntityName = legalEntityName;
+        _entity.LearningType = learningType;
     }
 
     /// <summary>
@@ -258,7 +260,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
 
         var hiringGrantPayments = IsRemoved
             ? []
-            : HiringGrantPayments.GenerateHiringGrantPayments(EmployerType, AgeAtStartOfApprenticeship, _prices.Min(p => p.StartDate), eligibleFromDate, LastDayOfLearning, _periodsInLearning);
+            : HiringGrantPayments.GenerateHiringGrantPayments(EmployerType, LearningType, AgeAtStartOfApprenticeship, _prices.Min(p => p.StartDate), eligibleFromDate, LastDayOfLearning, _periodsInLearning);
 
         var hiringGrants = hiringGrantPayments
             .Select(x => new AdditionalPayment(x.AcademicYear, x.DeliveryPeriod, x.Amount, x.DueDate, x.IncentiveType))
@@ -337,7 +339,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
                 ULN = long.Parse(learning.Uln),
                 LearningKey = learning.LearningKey,
                 CourseCode = TrainingCode.Trim(),
-                LearningType = Payments.EarningEvents.Messages.External.LearningType.Apprenticeship,
+                LearningType = LearningType.ToPaymentsLearningType(),
                 CourseType = Payments.EarningEvents.Messages.External.CourseType.Apprenticeship
             });
         }

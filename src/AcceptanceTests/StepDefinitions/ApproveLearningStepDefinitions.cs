@@ -168,6 +168,22 @@ public class ApproveLearningStepDefinitions
         await _testContext.TestFunction.PublishEvent(learningApprovedEvent);
     }
 
+    [Given("an EpisodeApproved event is received for the apprenticeship")]
+    [When("an EpisodeApproved event is received for the apprenticeship")]
+    public async Task WhenEpisodeApprovedEventReceivedForApprenticeship()
+    {
+        // Raised by Learning once Approvals approve a change (e.g. a change of start date) that needed further approval
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var episodeApprovedEvent = new EpisodeApprovedEvent
+        {
+            LearningKey = request.LearningKey,
+            EpisodeKey = request.EpisodeKey,
+            LearnerKey = _scenarioContext.GetLearnerKey(),
+            LearnerRef = _scenarioContext.GetLearnerRef()
+        };
+        await _testContext.TestFunction.PublishEvent(episodeApprovedEvent);
+    }
+
     [Then("the apprenticeship earnings profile is marked as approved")]
     public async Task ThenApprenticeshipEarningsProfileIsApproved()
     {

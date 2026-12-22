@@ -40,7 +40,8 @@ public class WhenBuildingApprenticeshipCalculateGrowthAndSkillsPaymentsEvent
         DateTime? dateOfBirth = null,
         List<ApprenticeshipAdditionalPaymentEntity>? additionalPayments = null,
         decimal? fundingBandMaximum = null,
-        List<ApprenticeshipPeriodInLearningEntity>? periodsInLearning = null)
+        List<ApprenticeshipPeriodInLearningEntity>? periodsInLearning = null,
+        Types.LearningType learningType = Types.LearningType.Apprenticeship)
     {
         var resolvedPriceKey = priceKey ?? Guid.NewGuid();
         var price = new ApprenticeshipEpisodePriceEntity
@@ -63,6 +64,7 @@ public class WhenBuildingApprenticeshipCalculateGrowthAndSkillsPaymentsEvent
             .With(x => x.EmployerAccountId, employerAccountId)
             .With(x => x.FundingEmployerAccountId, fundingEmployerAccountId)
             .With(x => x.EmployerType, employerType)
+            .With(x => x.LearningType, learningType)
             .With(x => x.TrainingCode, "123-1")
             .With(x => x.Prices, prices)
             .With(x => x.PeriodsInLearning, periodsInLearning ??
@@ -869,6 +871,40 @@ public class WhenBuildingApprenticeshipCalculateGrowthAndSkillsPaymentsEvent
         result.Should().NotBeNull();
         var earningTypes = result!.Earnings.SelectMany(e => e.PricePeriods).SelectMany(p => p.Periods).Select(p => p.EarningType).ToList();
         earningTypes.Should().BeEquivalentTo(new[] { EarningType.FirstEmployerHiringPayment, EarningType.SecondEmployerHiringPayment });
+    }
+
+    [TestCase(Types.LearningType.Apprenticeship, LearningType.Apprenticeship)]
+    [TestCase(Types.LearningType.FoundationApprenticeship, LearningType.FoundationApprenticeship)]
+    public void ThenTheLearningTypeIsTakenFromTheEpisode(Types.LearningType learningType, LearningType expected)
+    {
+        var startDate = new DateTime(2026, 10, 1);
+        var (learning, episode, _) = BuildLearning(startDate, new DateTime(2027, 9, 30), 15000m, additionalPayments: HiringGrantPayments(), learningType: learningType);
+
+        var full = _sut.Build(episode, learning, _fixture.Create<long>(), _fixture.Create<long>(), _fixture.Create<Guid>(), _fixture.Create<string>());
+        var hiringGrantOnly = _sut.BuildHiringGrantOnly(episode, learning, _fixture.Create<long>(), _fixture.Create<long>(), _fixture.Create<Guid>(), _fixture.Create<string>());
+
+        full.Training.LearningType.Should().Be(expected);
+        hiringGrantOnly.Training.LearningType.Should().Be(expected);
+        full.Training.CourseType.Should().Be(CourseType.Apprenticeship);
+        hiringGrantOnly.Training.CourseType.Should().Be(CourseType.Apprenticeship);
+    }
+
+    [Test]
+    public void ThenEnglishAndMathsIsStillSentAsMathsAndEnglishForAFoundationApprenticeship()
+    {
+        var (learning, episode, _) = BuildLearning(new DateTime(2026, 10, 1), new DateTime(2027, 9, 30), 15000m, learningType: Types.LearningType.FoundationApprenticeship);
+        var courseEntity = _fixture.Build<EnglishAndMathsEntity>()
+            .With(x => x.LearnAimRef, "ENG12345")
+            .With(x => x.WithdrawalDate, (DateTime?)null)
+            .With(x => x.CompletionDate, (DateTime?)null)
+            .With(x => x.PauseDate, (DateTime?)null)
+            .With(x => x.Instalments, [])
+            .With(x => x.PeriodsInLearning, [])
+            .Create();
+
+        var result = _sut.BuildForEnglishAndMaths(episode, learning, Domain.Models.EnglishAndMaths.EnglishAndMaths.Get(courseEntity), _fixture.Create<long>(), _fixture.Create<long>(), _fixture.Create<Guid>(), _fixture.Create<string>());
+
+        result.Training.LearningType.Should().Be(LearningType.MathsAndEnglish);
     }
 
     [Test]

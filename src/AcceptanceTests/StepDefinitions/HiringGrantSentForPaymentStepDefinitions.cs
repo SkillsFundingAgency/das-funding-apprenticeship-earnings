@@ -1,5 +1,6 @@
 using SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.Extensions;
 using SFA.DAS.Funding.ApprenticeshipEarnings.AcceptanceTests.Model;
+using SFA.DAS.Funding.ApprenticeshipEarnings.Domain.Models.Apprenticeship;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Types;
 using SFA.DAS.Payments.EarningEvents.Messages.External;
 using SFA.DAS.Payments.EarningEvents.Messages.External.Commands;
@@ -52,6 +53,32 @@ public class HiringGrantSentForPaymentStepDefinitions
         second.Single().Amount.Should().Be(1000);
     }
 
+    [Then("the payments event sent to pv2 has both foundation apprenticeship hiring grant instalments")]
+    public void ThenThePaymentsEventSentToPv2HasBothFoundationApprenticeshipHiringGrantInstalments()
+    {
+        var periods = GetPeriods(GetApprenticeshipPaymentsEvent());
+
+        var first = periods.Where(p => p.EarningType == EarningType.FirstEmployerHiringPayment).ToList();
+        var second = periods.Where(p => p.EarningType == EarningType.SecondEmployerHiringPayment).ToList();
+
+        // Day 90 (2026-12-29) and day 242 (2027-05-30)
+        first.Should().ContainSingle();
+        first.Single().AcademicYear.Should().Be(2627);
+        first.Single().DeliveryPeriod.Should().Be(5);
+        first.Single().Amount.Should().Be(1000);
+
+        second.Should().ContainSingle();
+        second.Single().AcademicYear.Should().Be(2627);
+        second.Single().DeliveryPeriod.Should().Be(10);
+        second.Single().Amount.Should().Be(1000);
+    }
+
+    [Then("the payments event sent to pv2 has a learning type of (.*)")]
+    public void ThenThePaymentsEventSentToPv2HasALearningTypeOf(SFA.DAS.Payments.EarningEvents.Messages.External.LearningType learningType)
+    {
+        GetApprenticeshipPaymentsEvent().Training.LearningType.Should().Be(learningType);
+    }
+
     [Then("the payments event sent to pv2 also has on-programme and incentive earnings")]
     public void ThenThePaymentsEventSentToPv2AlsoHasOnProgrammeAndIncentiveEarnings()
     {
@@ -91,6 +118,39 @@ public class HiringGrantSentForPaymentStepDefinitions
 
         grants.Should().HaveCount(2);
         grants.Should().OnlyContain(p => p.Employer.AccountId == receivingEmployerAccountId && p.Employer.FundingAccountId == sendingEmployerAccountId);
+    }
+
+    [Then("the payments event sent to pv2 for the current earnings has the following hiring grant instalments")]
+    public async Task ThenThePaymentsEventSentToPv2ForTheCurrentEarningsHasTheFollowingHiringGrantInstalments(Table table)
+    {
+        var paymentsEvent = GetApprenticeshipPaymentsEvent();
+
+        // The latest send must be for the earnings as they stand after the change, not those sent on approval
+        paymentsEvent.EarningsId.Should().Be(await GetCurrentEarningsProfileVersion());
+
+        var expected = table.Rows
+            .Select(row => (
+                EarningType: Enum.Parse<EarningType>(row["EarningType"]),
+                AcademicYear: short.Parse(row["AcademicYear"]),
+                DeliveryPeriod: byte.Parse(row["DeliveryPeriod"]),
+                Amount: decimal.Parse(row["Amount"])))
+            .ToList();
+
+        var grants = GetPeriods(paymentsEvent)
+            .Where(p => p.EarningType is EarningType.FirstEmployerHiringPayment or EarningType.SecondEmployerHiringPayment)
+            .Select(p => (p.EarningType, p.AcademicYear, p.DeliveryPeriod, p.Amount))
+            .ToList();
+
+        grants.Should().BeEquivalentTo(expected);
+    }
+
+    private async Task<Guid> GetCurrentEarningsProfileVersion()
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var dbEntity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+        var episode = ApprenticeshipLearning.Get(dbEntity!).GetEpisode(request.EpisodeKey);
+
+        return episode.EarningsProfile!.Version;
     }
 
     private CalculateGrowthAndSkillsPayments GetApprenticeshipPaymentsEvent()

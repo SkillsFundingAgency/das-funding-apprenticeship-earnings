@@ -222,13 +222,30 @@ public class WhenApprovingLearning
         grants.Should().OnlyContain(x => x.Amount == 1000m);
     }
 
-    private ApprenticeshipLearning BuildApprenticeshipLearningForHiringGrant(bool usingEarnAndPayCalc)
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ThenTheSecondHiringGrantIsDueOnDay242ForAFoundationApprenticeship(bool usingEarnAndPayCalc)
+    {
+        var learning = BuildApprenticeshipLearningForHiringGrant(usingEarnAndPayCalc, Types.LearningType.FoundationApprenticeship);
+        var command = BuildCommand(learning, Types.EmployerType.NonLevy);
+        SetupDomainService(learning);
+
+        await CreateHandler().Handle(command);
+
+        var episode = learning.Episodes.Single();
+        var grants = episode.EarningsProfile!.AdditionalPayments.Where(x => x.AdditionalPaymentType == InstalmentTypes.EmployerHiringGrant).OrderBy(x => x.DueDate).ToList();
+        grants.Select(x => x.DueDate).Should().Equal(new DateTime(2026, 12, 29), new DateTime(2027, 5, 30));
+        grants.Should().OnlyContain(x => x.Amount == 1000m);
+    }
+
+    private ApprenticeshipLearning BuildApprenticeshipLearningForHiringGrant(bool usingEarnAndPayCalc, Types.LearningType learningType = Types.LearningType.Apprenticeship)
     {
         var episodeKey = Guid.NewGuid();
         var episodeEntity = new ApprenticeshipEpisodeEntity
         {
             Key = episodeKey,
             UsingEarnAndPayCalc = usingEarnAndPayCalc,
+            LearningType = learningType,
             Prices = [new ApprenticeshipEpisodePriceEntity { Key = Guid.NewGuid(), EpisodeKey = episodeKey, StartDate = new DateTime(2026, 10, 1), EndDate = new DateTime(2028, 9, 30), AgreedPrice = 12000 }],
             EarningsProfile = new ApprenticeshipEarningsProfileEntity
             {

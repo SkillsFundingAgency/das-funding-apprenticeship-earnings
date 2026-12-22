@@ -16,7 +16,8 @@ CREATE TABLE [Domain].[ApprenticeshipEpisode]
     [IsRemoved] BIT NOT NULL DEFAULT 0,
     [FundingPlatform] INT NOT NULL DEFAULT 2,
     [FurtherApprovalNeeded] BIT NOT NULL DEFAULT 0,
-    [UsingEarnAndPayCalc] BIT NOT NULL DEFAULT 1
+    [UsingEarnAndPayCalc] BIT NOT NULL DEFAULT 1,
+    [LearningType] INT NOT NULL DEFAULT 0
 )
 GO
 ALTER TABLE Domain.ApprenticeshipEpisode

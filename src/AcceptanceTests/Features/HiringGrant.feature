@@ -135,3 +135,33 @@ Scenario: Hiring grant stays the only earning after a price change for a learner
 		| Type                | Amount | DueDate    |
 		| EmployerHiringGrant | 1000   | 2026-12-29 |
 		| EmployerHiringGrant | 1000   | 2027-09-30 |
+
+Scenario: Hiring grant is generated on day 90 and day 242 for an approved foundation apprenticeship
+	Given an apprenticeship has been created as a draft with the following information
+		| StartDate  | EndDate    | TotalPrice | Age | LearningType             |
+		| 2026-10-01 | 2027-09-30 | 12000      | 22  | FoundationApprenticeship |
+	And the employer is non-levy
+	When a LearningApproved event is received for the apprenticeship
+	Then Additional Payments are persisted as follows
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+		| EmployerHiringGrant | 1000   | 2027-05-30 |
+
+Scenario: Hiring grant is generated on day 90 and day 242 for an approved foundation apprenticeship when the provider has not opted in
+	Given an apprenticeship has been created as a draft with the following information
+		| StartDate  | EndDate    | TotalPrice | Age | Ukprn    | LearningType             |
+		| 2026-10-01 | 2027-09-30 | 12000      | 22  | 99999999 | FoundationApprenticeship |
+	And the employer is non-levy
+	When a LearningApproved event is received for the apprenticeship
+	Then Additional Payments are persisted as follows
+		| Type                | Amount | DueDate    |
+		| EmployerHiringGrant | 1000   | 2026-12-29 |
+		| EmployerHiringGrant | 1000   | 2027-05-30 |
+
+Scenario: Hiring grant is not generated for a foundation apprenticeship with a levy employer
+	Given an apprenticeship has been created as a draft with the following information
+		| StartDate  | EndDate    | TotalPrice | Age | LearningType             |
+		| 2026-10-01 | 2027-09-30 | 12000      | 22  | FoundationApprenticeship |
+	When a LearningApproved event is received for the apprenticeship
+	Then Additional Payments are persisted as follows
+		| Type | Amount | DueDate |
