@@ -1,4 +1,5 @@
 using AutoFixture;
+using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand;
@@ -254,6 +255,86 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         _repository.Verify(x => x.Update(It.Is<ApprenticeshipLearning>(l =>
             l.GetEpisode(request.EpisodeKey).IsRemoved)), Times.Once);
         _repository.Verify(x => x.Add(It.IsAny<ApprenticeshipLearning>()), Times.Never);
+    }
+
+    [TestCase(true, true, Types.FundingPlatform.SLD, Types.FundingPlatform.DAS)]
+    [TestCase(false, true, Types.FundingPlatform.DAS, Types.FundingPlatform.SLD)]
+    [TestCase(true, false, Types.FundingPlatform.DAS, Types.FundingPlatform.SLD)]
+    public async Task Then_Existing_Drafts_Funding_Platform_Follows_The_Payments_Opt_In_And_Whether_The_Learner_Is_New(
+        bool optedIntoPayments, bool isNewLearner, Types.FundingPlatform originalFundingPlatform, Types.FundingPlatform expectedFundingPlatform)
+    {
+        var request = BuildRequest();
+        var learning = BuildCalculatedLearning(request, originalFundingPlatform, isApproved: false);
+        request.IsNewApprenticeshipLearner = isNewLearner;
+        if (!optedIntoPayments) _apprenticeshipOptInConfiguration.PaymentsOptedInProviders = [];
+
+        await Handle(request, learning);
+
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.FundingPlatform.Should().Be(expectedFundingPlatform);
+        episode.EarningsProfile!.Instalments.Should().NotBeEmpty();
+    }
+
+    [TestCase(false, true, TestName = "Then_Paid_Draft_Is_No_Longer_Paid_When_OptIn_Criteria_Not_Met(StartDate not opted in)")]
+    [TestCase(true, false, TestName = "Then_Paid_Draft_Is_No_Longer_Paid_When_OptIn_Criteria_Not_Met(Provider not opted in)")]
+    public async Task Then_Paid_Draft_Is_No_Longer_Paid_When_OptIn_Criteria_Not_Met(bool startDateOptedIn, bool providerOptedIn)
+    {
+        var request = BuildRequest();
+        var learning = BuildCalculatedLearning(request, Types.FundingPlatform.DAS, isApproved: false);
+        if (!startDateOptedIn) _apprenticeshipOptInConfiguration.StartDate = request.PeriodsInLearning.Single().StartDate.AddDays(1);
+        if (!providerOptedIn) _apprenticeshipOptInConfiguration.EarningsOptedInProviders = [];
+
+        await Handle(request, learning);
+
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.IsRemoved.Should().BeTrue();
+        episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
+    }
+
+    [TestCase(true, Types.FundingPlatform.SLD)]
+    [TestCase(false, Types.FundingPlatform.DAS)]
+    public async Task Then_Approved_Learner_Keeps_Their_Funding_Platform(bool optedIntoPayments, Types.FundingPlatform fundingPlatform)
+    {
+        var request = BuildRequest();
+        var learning = BuildCalculatedLearning(request, fundingPlatform, isApproved: true);
+        if (!optedIntoPayments) _apprenticeshipOptInConfiguration.PaymentsOptedInProviders = [];
+
+        await Handle(request, learning);
+
+        learning.GetEpisode(request.EpisodeKey).FundingPlatform.Should().Be(fundingPlatform);
+    }
+
+    [Test]
+    public async Task Then_Removed_Draft_Is_Reinstated_Calculated_And_Paid_Once_Opted_In()
+    {
+        var request = BuildRequest();
+        var learning = BuildCalculatedLearning(request, Types.FundingPlatform.SLD, isApproved: false);
+        learning.GetEpisode(request.EpisodeKey).Remove(learning, _systemClock.Object);
+
+        await Handle(request, learning);
+
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.IsRemoved.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(Types.FundingPlatform.DAS);
+        episode.EarningsProfile!.Instalments.Should().NotBeEmpty();
+    }
+
+    private ApprenticeshipLearning BuildCalculatedLearning(CreateUnapprovedApprenticeshipLearningRequest request, Types.FundingPlatform fundingPlatform, bool isApproved)
+    {
+        var learning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, fundingPlatform);
+        learning.Calculate(_systemClock.Object, "{}", request.EpisodeKey, initialGenerationIsApproved: isApproved);
+        return learning;
+    }
+
+    private async Task Handle(CreateUnapprovedApprenticeshipLearningRequest request, ApprenticeshipLearning learning)
+    {
+        _repository
+            .Setup(x => x.GetApprenticeshipLearning(request.LearningKey))
+            .ReturnsAsync(learning);
+
+        await BuildHandler().Handle(
+            new SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommand(request),
+            CancellationToken.None);
     }
 
     private SFA.DAS.Funding.ApprenticeshipEarnings.Command.CreateUnapprovedApprenticeshipLearningCommand.CreateUnapprovedApprenticeshipLearningCommandHandler BuildHandler()

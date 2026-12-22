@@ -53,12 +53,15 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         //existing learning, existing episode
         if (learning != null && learning.HasEpisode(request.EpisodeKey))
         {
+            var episode = learning.GetEpisode(request.EpisodeKey);
+
+            UpdateFundingPlatformIfUnapproved(episode, request);
+
             if (!IsOptedIntoEarnings(request))
             {
                 _logger.LogInformation("Apprenticeship did not meet opt-in criteria for learning {LearningKey}", request.LearningKey);
 
                 //remove the existing unapproved episode in this scenario instead of updating it (FLP-2012 AC5)
-                var episode = learning.GetEpisode(request.EpisodeKey);
                 if (!episode.IsApproved)
                 {
                     episode.Remove(learning, _systemClock);
@@ -97,8 +100,7 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
                 return;
             }
 
-            var fundingPlatform = IsOptedIntoPayments(request) ? FundingPlatform.DAS : FundingPlatform.SLD;
-            var newLearning = _learningFactory.CreateNewUnapprovedApprenticeship(request, fundingBandMaximum, fundingPlatform);
+            var newLearning = _learningFactory.CreateNewUnapprovedApprenticeship(request, fundingBandMaximum, GetFundingPlatform(request));
 
             UpdateAndCalculate(newLearning, request, fundingBandMaximum);
             await _learningRepository.Add(newLearning);
@@ -107,6 +109,22 @@ public class CreateUnapprovedApprenticeshipLearningCommandHandler
         _logger.LogInformation(
             "Successfully handled CreateUnapprovedApprenticeshipLearningCommand for learning {LearningKey}",
             request.LearningKey);
+    }
+
+    private void UpdateFundingPlatformIfUnapproved(ApprenticeshipEpisode episode, CreateUnapprovedApprenticeshipLearningRequest request)
+    {
+        if (episode.IsApproved) return;
+
+        episode.SetFundingPlatform(GetFundingPlatform(request));
+    }
+
+    private FundingPlatform GetFundingPlatform(CreateUnapprovedApprenticeshipLearningRequest request)
+    {
+        var isPaidByDas = request.IsNewApprenticeshipLearner
+            && IsOptedIntoEarnings(request)
+            && IsOptedIntoPayments(request);
+
+        return isPaidByDas ? FundingPlatform.DAS : FundingPlatform.SLD;
     }
 
     private bool IsOptedIntoEarnings(CreateUnapprovedApprenticeshipLearningRequest request)
