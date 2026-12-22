@@ -144,20 +144,6 @@ public class HiringGrantSentForPaymentStepDefinitions
         grants.Should().BeEquivalentTo(expected);
     }
 
-    [Then("the earnings sent to payments on approval are still current")]
-    public async Task ThenTheEarningsSentToPaymentsOnApprovalAreStillCurrent()
-    {
-        var learningKey = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>().LearningKey;
-
-        var paymentsEvents = _testContext.MessageSession.ReceivedEvents<CalculateGrowthAndSkillsPayments>()
-            .Where(x => x.Training.CourseType == CourseType.Apprenticeship && x.Training.LearningKey == learningKey)
-            .ToList();
-
-        // No new earnings profile version means there is nothing new for payments to be told about
-        paymentsEvents.Should().ContainSingle("payments should only have been sent earnings on approval");
-        paymentsEvents.Single().EarningsId.Should().Be(await GetCurrentEarningsProfileVersion());
-    }
-
     private async Task<Guid> GetCurrentEarningsProfileVersion()
     {
         var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();

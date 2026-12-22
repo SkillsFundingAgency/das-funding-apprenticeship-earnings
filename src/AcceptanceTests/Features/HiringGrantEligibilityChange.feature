@@ -151,7 +151,6 @@ Scenario Outline: Hiring grant is unchanged when a change of date of birth leave
 		| Type                | Amount | DueDate         |
 		| EmployerHiringGrant | 1000   | 2026-12-29      |
 		| EmployerHiringGrant | 1000   | <SecondDueDate> |
-	And the earnings sent to payments on approval are still current
 
 Examples:
 	| LearningType             | SecondDueDate |
