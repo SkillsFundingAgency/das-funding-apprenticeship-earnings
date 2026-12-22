@@ -268,6 +268,11 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
         });
     }
 
+    public void SetFundingPlatform(Types.FundingPlatform fundingPlatform)
+    {
+        _entity.FundingPlatform = fundingPlatform;
+    }
+
     public void UpdatePause(DateTime? pauseDate)
     {
         _entity.PauseDate = pauseDate;

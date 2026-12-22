@@ -60,6 +60,42 @@ public class ApproveLearningStepDefinitions
         entity!.Episodes.Single(x => x.Key == request.EpisodeKey).EarningsProfile.IsApproved.Should().BeFalse();
     }
 
+    [When("the draft apprenticeship is submitted again with its start date corrected from (.*) to (.*)")]
+    public async Task WhenTheDraftIsSubmittedAgainWithItsStartDateCorrected(DateTime originalStartDate, DateTime correctedStartDate)
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        request.Prices.Single().StartDate.Should().Be(originalStartDate);
+
+        request.Prices.Single().StartDate = correctedStartDate;
+        request.PeriodsInLearning.Single().StartDate = correctedStartDate;
+
+        await _testContext.TestInnerApi.Post("/learning", request);
+    }
+
+    [Given("the apprenticeship has earnings and is paid by DAS")]
+    [Then("the apprenticeship has earnings and is paid by DAS")]
+    public async Task ThenTheApprenticeshipHasEarningsAndIsPaidByDas()
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+
+        var episode = entity!.Episodes.Single(x => x.Key == request.EpisodeKey);
+        episode.FundingPlatform.Should().Be(FundingPlatform.DAS);
+        episode.EarningsProfile.Instalments.Should().NotBeEmpty();
+    }
+
+    [Then("the apprenticeship is removed and is not paid by DAS")]
+    public async Task ThenTheApprenticeshipIsRemovedAndIsNotPaidByDas()
+    {
+        var request = _scenarioContext.Get<CreateUnapprovedApprenticeshipLearningRequest>();
+        var entity = await _testContext.SqlDatabase.GetApprenticeshipLearning(request.LearningKey);
+
+        var episode = entity!.Episodes.Single(x => x.Key == request.EpisodeKey);
+        episode.IsRemoved.Should().BeTrue();
+        episode.FundingPlatform.Should().Be(FundingPlatform.SLD);
+        episode.EarningsProfile.Instalments.Should().BeEmpty();
+    }
+
     [Then("no apprenticeship earnings profile is created")]
     public async Task ThenNoApprenticeshipEarningsProfileIsCreated()
     {
