@@ -401,6 +401,21 @@ public class WhenCreatingUnapprovedApprenticeshipLearning
         episode.FundingPlatform.Should().Be(Types.FundingPlatform.SLD);
     }
 
+    [Test]
+    public async Task Then_Removed_Draft_Stored_Opted_Out_Is_Reinstated_Calculated_And_Paid_Once_Opted_In()
+    {
+        var request = BuildRequest();
+        var learning = BuildLearningStoredOptedOut(request);
+        learning.Remove(_systemClock.Object);
+
+        await Handle(request, learning);
+
+        var episode = learning.GetEpisode(request.EpisodeKey);
+        episode.IsRemoved.Should().BeFalse();
+        episode.FundingPlatform.Should().Be(Types.FundingPlatform.DAS);
+        HasEarnings(episode).Should().BeTrue();
+    }
+
     private ApprenticeshipLearning BuildCalculatedLearning(CreateUnapprovedApprenticeshipLearningRequest request, Types.FundingPlatform fundingPlatform, bool isApproved)
     {
         var learning = _learningFactory.CreateNewUnapprovedApprenticeship(request, 10000, fundingPlatform);

@@ -95,6 +95,22 @@ public class WhenUpdatingWithoutCalculating
         episode.UsingEarnAndPayCalc.Should().BeTrue();
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Then_A_Removed_Draft_Is_Reinstated(bool hadEarningsBeforeRemoval)
+    {
+        var (learning, episode) = CreateLearning();
+        if (hadEarningsBeforeRemoval) learning.Calculate(_systemClock.Object, "{}", episode.EpisodeKey, initialGenerationIsApproved: false);
+        else episode.CreateBlankEarningsProfile(isApproved: false);
+        learning.Remove(_systemClock.Object);
+        episode.IsRemoved.Should().BeTrue();
+
+        episode.UpdateWithoutCalculating(learning, _systemClock.Object);
+
+        episode.IsRemoved.Should().BeFalse();
+        episode.EarningsProfile!.Instalments.Should().BeEmpty();
+    }
+
     private (ApprenticeshipLearning learning, ApprenticeshipEpisode episode) CreateLearning()
     {
         var learning = _fixture.CreateLearningWithApprenticeship(new DateTime(2021, 1, 15), new DateTime(2022, 1, 31), 15000m);

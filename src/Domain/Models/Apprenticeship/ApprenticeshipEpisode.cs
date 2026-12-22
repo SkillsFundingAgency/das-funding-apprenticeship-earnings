@@ -99,7 +99,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
     /// Update (store only) for an episode that is not using the Earn and Pay calculation (opted out).
     /// With no earnings profile yet, a blank one is created. With an existing unapproved profile, any calculated earnings are cleared
     /// (raising <see cref="ApprenticeshipEarningsRecalculatedEvent"/> only if there were earnings to clear) and the episode is marked as
-    /// not using the calculation. An episode already stored without earnings is left as it is.
+    /// not using the calculation. A removed episode is reinstated.
     /// </summary>
     public void UpdateWithoutCalculating(ApprenticeshipLearning learning, ISystemClockService systemClock)
     {
@@ -114,6 +114,7 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
             throw new InvalidOperationException($"Episode {EpisodeKey} is approved, its earnings cannot be cleared.");
         }
 
+        Reinstate();
         _entity.UsingEarnAndPayCalc = false;
 
         var hadEarnings = _earningsProfile.Instalments.Any()
@@ -124,7 +125,6 @@ public class ApprenticeshipEpisode : BaseEpisode<ApprenticeshipEpisodeEntity, Ap
 
         if (!hadEarnings) return;
 
-        _entity.IsRemoved = false;
         _earningsProfile.Update(
             systemClock,
             instalments: [],
